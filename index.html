@@ -1,0 +1,1827 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>صيّاد الكلمات | Word Fisher — السفر والثقب الأسود</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Google Fonts: Cairo + Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      font-family: 'Cairo', 'Inter', sans-serif;
+      background: linear-gradient(180deg, #0ea5e9 0%, #0369a1 100%);
+    }
+    .en-sub { font-family: 'Inter', 'Cairo', sans-serif; direction: ltr; unicode-bidi: embed; }
+    #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
+    .glass {
+      background: rgba(15, 23, 42, 0.74);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.32);
+    }
+    .glass-light {
+      background: rgba(255, 255, 255, 0.98);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 24px 60px rgba(2, 6, 23, 0.45);
+    }
+    .btn-3d { transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease; }
+    .btn-3d:active:not(:disabled) { transform: translateY(3px) scale(0.98); }
+    .btn-3d:disabled { opacity: 0.5; cursor: not-allowed; filter: grayscale(0.45); }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 18px rgba(250, 204, 21, 0.65), 0 6px 0 #b45309; }
+      50% { box-shadow: 0 0 34px rgba(250, 204, 21, 0.98), 0 6px 0 #b45309; }
+    }
+    .cast-glow { animation: pulseGlow 2.1s infinite; }
+    @keyframes floatToast {
+      0% { transform: translate(-50%, 24px) scale(0.92); opacity: 0; }
+      15% { transform: translate(-50%, 0) scale(1.02); opacity: 1; }
+      85% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+      100% { transform: translate(-50%, -18px) scale(0.95); opacity: 0; }
+    }
+    .toast-anim { animation: floatToast 3.1s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    @keyframes struggleShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px) rotate(-1deg); }
+      40% { transform: translateX(6px) rotate(1deg); }
+      60% { transform: translateX(-5px) rotate(-1deg); }
+      80% { transform: translateX(5px) rotate(1deg); }
+    }
+    .shake-strong { animation: struggleShake 0.4s infinite; }
+    @keyframes bubbleBounce {
+      0%, 100% { transform: translate(-50%, -100%) scale(1); }
+      50% { transform: translate(-50%, -115%) scale(1.08); }
+    }
+    .monkey-bubble { animation: bubbleBounce 1.1s ease-in-out infinite; }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.08); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb { background: rgba(14, 165, 233, 0.55); border-radius: 99px; }
+  </style>
+</head>
+<body class="text-white">
+  <!-- 3D Scene Canvas -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Floating Monkey Hunger Speech Bubble (projected over 3D monkey) -->
+  <div id="monkey-hunger-bubble" class="hidden fixed z-20 pointer-events-none px-3.5 py-1.5 rounded-2xl bg-amber-300 text-slate-950 font-black text-xs sm:text-sm border-2 border-amber-600 shadow-xl whitespace-nowrap monkey-bubble">
+    جعان! Hungry! 🍌
+  </div>
+
+  <!-- Welcome / Start Overlay -->
+  <div id="welcome-screen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gradient-to-b from-sky-900/75 via-cyan-900/65 to-slate-950/85 backdrop-blur-sm">
+    <div class="glass max-w-2xl w-full rounded-3xl p-6 sm:p-8 text-center border-2 border-amber-300/40 max-h-[94vh] overflow-y-auto">
+      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-400/20 border border-amber-300/50 text-amber-200 text-xs sm:text-sm font-bold mb-3">
+        <span>🌊</span><span>لعبة تعليمية ثلاثية الأبعاد | 3D Educational Game</span><span>✨</span>
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-black text-white drop-shadow mb-1">صيّاد الكلمات | Word Fisher</h1>
+      <p class="text-cyan-200 font-bold text-base sm:text-lg mb-4">السفر والثقب الأسود — Travel &amp; The Black Hole</p>
+      <p class="text-slate-100/95 text-sm sm:text-base leading-relaxed mb-5">
+        تبدأ برصيد <strong class="text-amber-300">$0</strong> و<strong class="text-emerald-300">10 طعوم (10 Baits)</strong>.
+        أبحر مع <strong class="text-yellow-300">القرد الرفيق 🐒</strong> وتعلّم قصة <strong class="text-amber-300">«السفر والثقب الأسود»</strong>
+        عبر <strong>4 مستويات متتابعة ومقفلة</strong>، تحديات <strong>X-O</strong>، وصناديق غامضة!
+        <span class="block mt-1.5 text-cyan-100/85 text-xs sm:text-sm en-sub">
+          Start with $0 &amp; 10 baits. Sail with your 3D monkey companion, master every word &amp; sentence across 4 locked levels, play X-O every 10 questions, and fish up mystery chests!
+        </span>
+      </p>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-6 text-xs sm:text-sm">
+        <div class="rounded-2xl bg-white/10 p-3 border border-white/15">
+          <div class="text-2xl mb-1">💵</div>
+          <div class="font-bold text-amber-300">ابدأ بـ $0</div>
+          <div class="text-slate-200/80 en-sub text-[11px]">Start with $0</div>
+        </div>
+        <div class="rounded-2xl bg-white/10 p-3 border border-white/15">
+          <div class="text-2xl mb-1">🐒</div>
+          <div class="font-bold text-yellow-300">قرد 3D</div>
+          <div class="text-slate-200/80 en-sub text-[11px]">Monkey Companion</div>
+        </div>
+        <div class="rounded-2xl bg-white/10 p-3 border border-white/15">
+          <div class="text-2xl mb-1">❌⭕</div>
+          <div class="font-bold text-cyan-300">تحدي X-O</div>
+          <div class="text-slate-200/80 en-sub text-[11px]">Every 10 Qs</div>
+        </div>
+        <div class="rounded-2xl bg-white/10 p-3 border border-white/15">
+          <div class="text-2xl mb-1">👑</div>
+          <div class="font-bold text-amber-300">سمكة ذهبية</div>
+          <div class="text-slate-200/80 en-sub text-[11px]">5 Qs / Sentence</div>
+        </div>
+      </div>
+      <button id="start-game-btn" type="button" class="btn-3d w-full py-4 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 font-black text-lg sm:text-xl shadow-[0_6px_0_#b45309] cursor-pointer">
+        ابدأ اللعب | Start Game ⛵
+      </button>
+    </div>
+  </div>
+
+  <!-- Top HUD -->
+  <header id="hud-top" class="fixed top-0 left-0 right-0 z-20 p-2 sm:p-3 pointer-events-none flex flex-wrap items-start justify-between gap-2">
+    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 pointer-events-auto">
+      <div class="glass rounded-2xl px-3 py-1.5 flex items-center gap-2">
+        <span class="text-lg">💰</span>
+        <div>
+          <div class="text-[10px] text-cyan-200 font-semibold leading-none">الرصيد / Balance</div>
+          <div id="ui-money" class="text-base sm:text-xl font-black text-amber-300 leading-tight">$0</div>
+        </div>
+      </div>
+      <div class="glass rounded-2xl px-3 py-1.5 flex items-center gap-2">
+        <span class="text-lg">🪱</span>
+        <div>
+          <div class="text-[10px] text-cyan-200 font-semibold leading-none">الطُعم / Bait</div>
+          <div id="ui-bait" class="text-base sm:text-xl font-black text-emerald-300 leading-tight">10</div>
+        </div>
+      </div>
+      <div class="glass rounded-2xl px-3 py-1.5 flex items-center gap-2">
+        <span class="text-lg">🐟</span>
+        <div>
+          <div class="text-[10px] text-cyan-200 font-semibold leading-none">الصيد / Caught</div>
+          <div id="ui-catches" class="text-base sm:text-xl font-black text-white leading-tight">0</div>
+        </div>
+      </div>
+      <div class="glass rounded-2xl px-3 py-1.5 flex items-center gap-2 min-w-[115px]">
+        <span class="text-lg">🍔</span>
+        <div class="flex-1">
+          <div class="text-[10px] text-amber-200 font-semibold leading-none flex justify-between gap-1">
+            <span>طاقة / Energy</span><span id="ui-energy-text">100%</span>
+          </div>
+          <div class="w-full h-2 bg-slate-800/80 rounded-full overflow-hidden mt-1 border border-white/15">
+            <div id="ui-energy-bar" class="h-full bg-gradient-to-r from-emerald-400 to-lime-300 transition-all duration-300" style="width: 100%;"></div>
+          </div>
+        </div>
+      </div>
+      <button id="level-btn" type="button" class="glass btn-3d rounded-2xl px-3 py-1.5 flex items-center gap-2 hover:bg-white/20 cursor-pointer">
+        <span class="text-lg">📖</span>
+        <div class="text-right">
+          <div class="text-[10px] text-amber-200 font-semibold leading-none">التقدم / Progress</div>
+          <div id="ui-level-name" class="text-xs sm:text-sm font-black text-white leading-tight">L1 • S1 • Q1</div>
+        </div>
+      </button>
+    </div>
+
+    <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+      <div class="glass rounded-2xl px-3 py-1.5 hidden lg:flex items-center gap-2">
+        <span class="text-lg">🎣</span>
+        <div>
+          <div class="text-[10px] text-cyan-200 font-semibold leading-none">الصنارة / Rod</div>
+          <div id="ui-rod-name" class="text-xs sm:text-sm font-extrabold text-white leading-tight">الصنارة الخشبية / Wooden</div>
+        </div>
+      </div>
+      <div class="glass rounded-2xl px-2.5 py-1.5 flex items-center gap-1.5">
+        <span id="ui-boat-status" class="text-xs font-extrabold text-emerald-300">⛵ سليم / OK</span>
+      </div>
+      <button id="sound-toggle-btn" type="button" title="الصوت / Sound" class="glass btn-3d rounded-2xl w-10 h-10 flex items-center justify-center text-lg hover:bg-white/20 cursor-pointer">
+        🔊
+      </button>
+    </div>
+  </header>
+
+  <!-- Struggle Alert Banner -->
+  <div id="struggle-banner" class="hidden fixed top-24 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
+    <div class="shake-strong px-5 py-2 rounded-full bg-gradient-to-r from-rose-600 via-amber-500 to-rose-600 border-2 border-yellow-200 shadow-2xl text-white font-black text-xs sm:text-base flex items-center gap-2 whitespace-nowrap">
+      <span>💦</span>
+      <span id="struggle-text">سمكة ضخمة تقاوم! / Heavy fish fighting!</span>
+      <span>⚡</span>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-28 sm:top-32 left-1/2 z-50 pointer-events-none flex flex-col items-center gap-2"></div>
+
+  <!-- Bottom Action Bar -->
+  <footer id="hud-bottom" class="fixed bottom-0 left-0 right-0 z-20 p-2 sm:p-3.5 pointer-events-none flex flex-col items-center gap-2">
+    <div id="status-hint" class="glass px-4 py-1 rounded-full text-xs sm:text-sm font-bold text-cyan-100 pointer-events-auto text-center">
+      اسحب لتحريك الكاميرا / Drag to orbit • اضغط «ارمِ الصنارة / Cast Line» للصيد
+    </div>
+    <div class="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 sm:gap-2.5">
+      <button id="shop-btn" type="button" class="btn-3d px-3.5 sm:px-4 py-2.5 rounded-2xl bg-gradient-to-b from-indigo-500 to-indigo-700 text-white font-extrabold text-xs sm:text-sm border border-indigo-300/60 shadow-[0_4px_0_#312e81] flex items-center gap-1.5 cursor-pointer">
+        <span>🛒</span><span>المتجر / Shop</span>
+      </button>
+      <button id="feed-monkey-btn" type="button" class="btn-3d px-3.5 sm:px-4 py-2.5 rounded-2xl bg-gradient-to-b from-yellow-400 to-amber-500 text-slate-950 font-extrabold text-xs sm:text-sm border border-yellow-200 shadow-[0_4px_0_#b45309] flex items-center gap-1.5 cursor-pointer">
+        <span>🍌</span><span>موز للقرد / Banana ($15)</span>
+      </button>
+      <button id="cast-btn" type="button" class="btn-3d cast-glow px-5 sm:px-8 py-3 rounded-2xl bg-gradient-to-b from-amber-300 via-amber-400 to-orange-500 text-slate-950 font-black text-sm sm:text-lg border-2 border-yellow-100 flex items-center gap-2 cursor-pointer">
+        <span>🎣</span><span id="cast-btn-text">ارمِ الصنارة / Cast Line</span>
+      </button>
+      <button id="eat-food-btn" type="button" class="btn-3d px-3.5 sm:px-4 py-2.5 rounded-2xl bg-gradient-to-b from-rose-400 to-orange-600 text-white font-extrabold text-xs sm:text-sm border border-orange-200/70 shadow-[0_4px_0_#9a3412] flex items-center gap-1.5 cursor-pointer">
+        <span>🍔</span><span>طعام / Food ($20)</span>
+      </button>
+      <button id="story-btn" type="button" class="btn-3d px-3.5 sm:px-4 py-2.5 rounded-2xl bg-gradient-to-b from-teal-500 to-emerald-700 text-white font-extrabold text-xs sm:text-sm border border-emerald-300/60 shadow-[0_4px_0_#064e3b] flex items-center gap-1.5 cursor-pointer">
+        <span>📜</span><span>المستويات / Levels</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- Question Modal -->
+  <div id="question-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-4 bg-slate-950/65 backdrop-blur-sm">
+    <div class="glass-light text-slate-900 rounded-3xl max-w-2xl w-full p-5 sm:p-6 border-2 border-sky-200 max-h-[92vh] overflow-y-auto">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="q-type-badge" class="px-3 py-1 rounded-full text-xs font-black bg-sky-600 text-white">نوع السؤال / Type</span>
+          <span id="q-level-badge" class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-slate-200 text-slate-700">L1 • S1 • Q1</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="q-golden-badge" class="hidden px-3 py-1 rounded-full text-xs font-black bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 animate-pulse">👑 ذهبية / Golden (1/5)</span>
+          <span id="q-value-badge" class="px-3 py-1 rounded-full text-xs font-black bg-amber-100 text-amber-800 border border-amber-300">$30</span>
+        </div>
+      </div>
+
+      <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden mb-3">
+        <div id="q-progress-bar" class="h-full bg-gradient-to-r from-sky-500 to-emerald-500 transition-all duration-300" style="width: 5%;"></div>
+      </div>
+
+      <div class="bg-sky-50 border border-sky-200 rounded-2xl p-4 mb-4">
+        <div id="q-word-highlight" class="hidden inline-block mb-2 px-4 py-1 rounded-xl bg-amber-200/85 text-slate-950 font-black text-2xl sm:text-3xl border border-amber-400"></div>
+        <h2 id="q-text" class="text-base sm:text-lg font-black text-slate-900 leading-relaxed">السؤال / Question</h2>
+        <p id="q-text-en" class="hidden mt-1 text-xs sm:text-sm font-bold text-slate-600 en-sub"></p>
+        <div id="q-sentence-box" class="hidden mt-2.5 p-2.5 rounded-xl bg-white border border-sky-200 text-sky-950 font-bold text-sm sm:text-base"></div>
+        <div id="q-sentence-en-box" class="hidden mt-1 text-xs font-semibold text-slate-500 en-sub"></div>
+      </div>
+
+      <div id="q-options" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3"></div>
+
+      <div id="q-order-container" class="hidden">
+        <div class="text-xs font-bold text-slate-600 mb-1.5">إجابتك / Your Answer (اضغط على الكلمات بالترتيب / Tap words in order):</div>
+        <div id="q-order-answer" class="min-h-[60px] p-3 rounded-2xl border-2 border-dashed border-sky-400 bg-sky-50/70 flex flex-wrap gap-2 mb-3 items-center"></div>
+        <div class="text-xs font-bold text-slate-600 mb-1.5">الكلمات المبعثرة / Word Bank:</div>
+        <div id="q-order-pool" class="flex flex-wrap gap-2 mb-4"></div>
+        <div class="flex items-center gap-2">
+          <button id="q-order-check" type="button" class="btn-3d flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm sm:text-base shadow-[0_4px_0_#065f46] cursor-pointer">تحقق من الترتيب / Check Order ✓</button>
+          <button id="q-order-reset" type="button" class="btn-3d px-4 py-3 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-sm cursor-pointer">إعادة / Reset ↺</button>
+        </div>
+      </div>
+
+      <div id="q-feedback" class="hidden mt-4 p-3.5 rounded-2xl font-extrabold text-sm sm:text-base leading-relaxed"></div>
+    </div>
+  </div>
+
+  <!-- Tic-Tac-Toe (X-O) Challenge Modal -->
+  <div id="xo-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="glass-light text-slate-900 rounded-3xl max-w-sm w-full p-6 text-center border-2 border-indigo-300">
+      <div class="text-3xl mb-1">❌⭕</div>
+      <h2 class="text-xl sm:text-2xl font-black text-indigo-900 mb-1">تحدي X-O! | X-O Challenge</h2>
+      <p id="xo-status" class="text-xs sm:text-sm font-bold text-slate-600 mb-4">اكسب ضد الكمبيوتر للمتابعة! / Win as X to continue fishing!</p>
+      <div id="xo-board" class="grid grid-cols-3 gap-2.5 max-w-[260px] mx-auto mb-4"></div>
+      <button id="xo-retry-btn" type="button" class="hidden btn-3d w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-sm cursor-pointer">
+        حاول مرة أخرى / Try Again ↺
+      </button>
+    </div>
+  </div>
+
+  <!-- Mystery Chest Modal -->
+  <div id="chest-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="glass-light text-slate-900 rounded-3xl max-w-md w-full p-6 text-center border-2 border-amber-300">
+      <div id="chest-icon" class="text-6xl mb-2">🧰✨</div>
+      <h2 id="chest-title" class="text-xl sm:text-2xl font-black text-amber-700 mb-2">صندوق غامض! / Mystery Chest!</h2>
+      <p id="chest-msg-ar" class="text-slate-800 font-bold text-sm sm:text-base mb-1"></p>
+      <p id="chest-msg-en" class="text-slate-500 font-semibold text-xs sm:text-sm en-sub mb-5"></p>
+      <button id="close-chest-btn" type="button" class="btn-3d w-full py-3 rounded-2xl bg-gradient-to-b from-amber-400 to-amber-600 text-slate-950 font-black text-base shadow-[0_4px_0_#b45309] cursor-pointer">
+        حسناً / Awesome! 👍
+      </button>
+    </div>
+  </div>
+
+  <!-- Shop Modal -->
+  <div id="shop-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-4 bg-slate-950/65 backdrop-blur-sm">
+    <div class="glass-light text-slate-900 rounded-3xl max-w-3xl w-full p-5 sm:p-6 border-2 border-indigo-200 max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between gap-2 mb-3 pb-3 border-b border-slate-200">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-black text-slate-900">🛒 المتجر والصنارات / Shop &amp; 8 Rods</h2>
+          <p class="text-xs sm:text-sm text-slate-600 font-semibold">الرصيد الحالي / Balance: <strong id="shop-money" class="text-amber-700">$0</strong></p>
+        </div>
+        <button id="close-shop-btn" type="button" class="btn-3d w-10 h-10 rounded-xl bg-slate-200 hover:bg-slate-300 font-black text-lg text-slate-800 cursor-pointer">✕</button>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
+        <button id="buy-bait-1-btn" type="button" class="btn-3d p-2.5 rounded-2xl bg-emerald-50 border-2 border-emerald-300 hover:bg-emerald-100 flex flex-col items-center cursor-pointer">
+          <span class="font-black text-emerald-900 text-xs">🪱 1 طُعم / Bait</span>
+          <span class="mt-1 px-2.5 py-0.5 rounded-lg bg-emerald-600 text-white font-black text-xs">$10</span>
+        </button>
+        <button id="buy-bait-10-btn" type="button" class="btn-3d p-2.5 rounded-2xl bg-teal-50 border-2 border-teal-300 hover:bg-teal-100 flex flex-col items-center cursor-pointer">
+          <span class="font-black text-teal-900 text-xs">🪱 10 طعوم / Baits</span>
+          <span class="mt-1 px-2.5 py-0.5 rounded-lg bg-teal-600 text-white font-black text-xs">$80</span>
+        </button>
+        <button id="shop-food-btn" type="button" class="btn-3d p-2.5 rounded-2xl bg-orange-50 border-2 border-orange-300 hover:bg-orange-100 flex flex-col items-center cursor-pointer">
+          <span class="font-black text-orange-900 text-xs">🍔 وجبة / Food</span>
+          <span class="mt-1 px-2.5 py-0.5 rounded-lg bg-orange-600 text-white font-black text-xs">$20</span>
+        </button>
+        <button id="shop-banana-btn" type="button" class="btn-3d p-2.5 rounded-2xl bg-yellow-50 border-2 border-yellow-400 hover:bg-yellow-100 flex flex-col items-center cursor-pointer">
+          <span class="font-black text-amber-900 text-xs">🍌 موز / Banana</span>
+          <span class="mt-1 px-2.5 py-0.5 rounded-lg bg-amber-500 text-slate-950 font-black text-xs">$15</span>
+        </button>
+      </div>
+
+      <button id="shop-repair-btn" type="button" class="hidden btn-3d mb-3 w-full p-3 rounded-2xl bg-rose-100 border-2 border-rose-400 text-rose-900 font-black text-sm flex items-center justify-between cursor-pointer">
+        <span>🔧 إصلاح القارب / Repair Boat</span>
+        <span id="shop-repair-cost" class="px-3 py-1 rounded-xl bg-rose-600 text-white font-black text-sm">$20</span>
+      </button>
+
+      <div id="shop-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto pr-1 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- Levels Modal -->
+  <div id="levels-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-4 bg-slate-950/65 backdrop-blur-sm">
+    <div class="glass-light text-slate-900 rounded-3xl max-w-2xl w-full p-5 sm:p-6 border-2 border-emerald-200 max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between gap-2 mb-3 pb-3 border-b border-slate-200">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-black text-slate-900">📖 المستويات المتتابعة / Sequential Levels</h2>
+          <p class="text-xs sm:text-sm text-slate-600 font-semibold">أكمل المستوى السابق وادفع ضريبة الانتقال / Complete previous level &amp; pay travel tax</p>
+        </div>
+        <button id="close-levels-btn" type="button" class="btn-3d w-10 h-10 rounded-xl bg-slate-200 hover:bg-slate-300 font-black text-lg text-slate-800 cursor-pointer">✕</button>
+      </div>
+      <div id="levels-list" class="flex flex-col gap-3 overflow-y-auto pr-1 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- Boat Breakdown Modal -->
+  <div id="repair-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+    <div class="glass-light text-slate-900 rounded-3xl max-w-md w-full p-6 text-center border-2 border-rose-300">
+      <div class="text-5xl mb-2">⚠️🚤💨</div>
+      <h2 id="repair-title" class="text-xl sm:text-2xl font-black text-rose-700 mb-2">تعطّل القارب! / Boat Breakdown!</h2>
+      <p id="repair-desc" class="text-slate-700 font-semibold text-sm mb-4">
+        تعرّض القارب لعطل ويحتاج إلى صيانة قبل متابعة الصيد.
+      </p>
+      <div class="rounded-2xl bg-rose-50 border border-rose-200 p-3 mb-5">
+        <span class="text-sm font-bold text-slate-600">تكلفة الإصلاح / Repair Cost:</span>
+        <span id="repair-cost-text" class="text-2xl font-black text-rose-700 mr-2">$20</span>
+      </div>
+      <button id="pay-repair-btn" type="button" class="btn-3d w-full py-3.5 rounded-2xl bg-gradient-to-b from-rose-500 to-rose-700 text-white font-black text-base shadow-[0_5px_0_#881337] cursor-pointer">
+        إصلاح القارب / Repair Boat 🔧
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. RODS, THEMES, & ANCIENT FUNNY MESSAGES
+       ========================================================================= */
+    const RODS = [
+      { id: 0, name: "الصنارة الخشبية / Wooden Rod", price: 0, fishValue: 30, rodColor: 0x8b5a2b, emissive: 0x000000, fishName: "السردين / Sardine", fishColor: 0x60a5fa, fishScale: 0.72, shape: "small", desc: "الأساسية: تصطاد سمك $30 | Starter: catches $30 fish" },
+      { id: 1, name: "صنارة الخيزران / Bamboo Rod", price: 1000, fishValue: 60, rodColor: 0xa3e635, emissive: 0x1a2e05, fishName: "سمكة الشعاب / Reef Fish", fishColor: 0xfb923c, fishScale: 0.9, shape: "reef", desc: "تفتح سمك $60 | Unlocks $60 fish" },
+      { id: 2, name: "صنارة الألياف / Fiberglass Rod", price: 4000, fishValue: 120, rodColor: 0x38bdf8, emissive: 0x0369a1, fishName: "المخططة / Striped Fish", fishColor: 0xfacc15, fishScale: 1.05, shape: "striped", desc: "تفتح سمك $120 | Unlocks $120 fish" },
+      { id: 3, name: "الصنارة الفولاذية / Steel Rod", price: 9000, fishValue: 200, rodColor: 0xcbd5e1, emissive: 0x334155, fishName: "تونة ذهبية / Gold Tuna", fishColor: 0xf59e0b, fishScale: 1.25, shape: "tuna", desc: "تفتح سمك $200 | Unlocks $200 fish" },
+      { id: 4, name: "صنارة التيتانيوم / Titanium Rod", price: 16000, fishValue: 300, rodColor: 0xf1f5f9, emissive: 0x0ea5e9, fishName: "أبو سيف / Swordfish", fishColor: 0x0ea5e9, fishScale: 1.45, shape: "sword", desc: "تفتح سمك $300 | Unlocks $300 fish" },
+      { id: 5, name: "الصنارة الكهربائية / Electric Rod", price: 25000, fishValue: 400, rodColor: 0x818cf8, emissive: 0x4338ca, fishName: "قرش الأعماق / Deep Shark", fishColor: 0x475569, fishScale: 1.65, shape: "shark", desc: "تفتح سمك $400 | Unlocks $400 fish" },
+      { id: 6, name: "صنارة الليزر / Laser Rod", price: 36000, fishValue: 500, rodColor: 0xf43f5e, emissive: 0xe11d48, fishName: "الكريستال / Crystal Fish", fishColor: 0x22d3ee, fishScale: 1.85, shape: "crystal", desc: "تفتح سمك $500 | Unlocks $500 fish" },
+      { id: 7, name: "الصنارة الملكية / Royal Rod", price: 49000, fishValue: 800, rodColor: 0xfbbf24, emissive: 0xd97706, fishName: "الملكية / Royal Fish", fishColor: 0xf59e0b, fishScale: 2.15, shape: "royal", desc: "تفتح سمك $800 | Unlocks $800 fish" }
+    ];
+
+    const LEVEL_THEMES = {
+      1: { sky: 0x38bdf8, fog: 0x7dd3fc, water: 0x0284c7, sun: 0xfef08a, tax: 0, placeAr: "ساحل المدينة الخضراء", placeEn: "Green Coastal City" },
+      2: { sky: 0xf59e0b, fog: 0xfde68a, water: 0x0369a1, sun: 0xfed7aa, tax: 150, placeAr: "خليج الغروب", placeEn: "Sunset Bay" },
+      3: { sky: 0x4f46e5, fog: 0x818cf8, water: 0x1e3a8a, sun: 0xe0e7ff, tax: 400, placeAr: "بحر الثقب الأسود", placeEn: "Black Hole Sea" },
+      4: { sky: 0x0ea5e9, fog: 0xbae6fd, water: 0x0d9488, sun: 0xfef9c3, tax: 800, placeAr: "أفق السفر المفتوح", placeEn: "Open Travel Horizon" }
+    };
+
+    const FUNNY_MESSAGES = [
+      { ar: "رسالة من سنة 1420: «هل ما زالت الأسماك لا تحب الجبن؟ أجبني بسرعة!»", en: "Message from year 1420: 'Do fish still dislike cheese? Reply urgently!'" },
+      { ar: "وصية قبطان قديم: «خبأت كنزي تحت أول موجة... لكنها تحركت!»", en: "Old captain's note: 'I hid my treasure under the first wave... then it moved!'" },
+      { ar: "ملاحظة مضحكة: «لو قرأت هذه الرسالة، أطعم القرد موزة الآن!»", en: "Funny note: 'If you read this, feed the monkey a banana right now!'" },
+      { ar: "زجاجة غامضة: «أنا لا أعرف السباحة، لذلك كتبت هذه الرسالة من الشاطئ!»", en: "Mystery bottle: 'I cannot swim, so I wrote this note from the beach!'" }
+    ];
+
+    /* =========================================================================
+       2. STORY DATA & QUESTION ROTATION RHYTHM GENERATOR
+       (3 MC -> 1 True/False -> 4 MC -> 1 Order, + Golden Fish 5 Qs per sentence)
+       ========================================================================= */
+    const STORY_DATA = [
+      {
+        id: 1,
+        titleAr: "المستوى 1: بداية القصة",
+        titleEn: "Level 1: The Beginning",
+        paragraph: "يعيش فارس في مدينة ساحلية خضراء تطل على البحر الأبيض المتوسط تشبه البستان الكبير، وهو الأخ الأصغر من بين ثلاثة إخوة، كان مرتبطا ارتباطا شديدا بأمه وأبيه، حيث أصبح وحيدا في البيت بعدما سافر أخوه الأكبر إلى العمل وأخته إلى الدراسة.",
+        paragraphEn: "Fares lives in a green coastal city overlooking the Mediterranean Sea that resembles a large orchard. He is the youngest of three siblings and was deeply attached to his parents, becoming alone at home after his older brother traveled for work and his sister for study.",
+        words: [
+          { ar: "يعيش", en: "lives" }, { ar: "فارس", en: "Fares (name)" }, { ar: "في", en: "in" },
+          { ar: "مدينة", en: "city" }, { ar: "ساحلية", en: "coastal" }, { ar: "خضراء", en: "green" },
+          { ar: "تطل", en: "overlooks" }, { ar: "على", en: "on / upon" }, { ar: "البحر", en: "the sea" },
+          { ar: "الأبيض", en: "the white" }, { ar: "المتوسط", en: "Mediterranean" }, { ar: "تشبه", en: "resembles" },
+          { ar: "البستان", en: "the orchard" }, { ar: "الكبير", en: "the large" }, { ar: "الأخ", en: "the brother" },
+          { ar: "الأصغر", en: "the youngest" }, { ar: "ثلاثة", en: "three" }, { ar: "إخوة", en: "siblings" },
+          { ar: "مرتبطا", en: "attached" }, { ar: "شديدا", en: "deeply / strong" }, { ar: "بأمه", en: "to his mother" },
+          { ar: "وأبيه", en: "and his father" }, { ar: "وحيدا", en: "alone" }, { ar: "البيت", en: "the house" },
+          { ar: "سافر", en: "traveled" }, { ar: "العمل", en: "work" }, { ar: "وأخته", en: "and his sister" },
+          { ar: "الدراسة", en: "study" }
+        ],
+        sentences: [
+          { ar: "يعيش فارس في مدينة ساحلية خضراء تطل على البحر الأبيض المتوسط", en: "Fares lives in a green coastal city overlooking the Mediterranean Sea.", words: ["يعيش", "فارس", "في", "مدينة", "ساحلية", "خضراء", "تطل", "على", "البحر", "الأبيض", "المتوسط"] },
+          { ar: "تشبه المدينة البستان الكبير", en: "The city resembles a large orchard.", words: ["تشبه", "المدينة", "البستان", "الكبير"] },
+          { ar: "هو الأخ الأصغر من بين ثلاثة إخوة", en: "He is the youngest brother among three siblings.", words: ["هو", "الأخ", "الأصغر", "من", "بين", "ثلاثة", "إخوة"] },
+          { ar: "أصبح وحيدا في البيت بعدما سافر أخوه إلى العمل وأخته إلى الدراسة", en: "He became alone at home after his brother traveled for work and his sister for study.", words: ["أصبح", "وحيدا", "في", "البيت", "بعدما", "سافر", "أخوه", "إلى", "العمل", "وأخته", "إلى", "الدراسة"] }
+        ],
+        comprehension: [
+          { qAr: "أين يعيش فارس؟", qEn: "Where does Fares live?", options: ["في مدينة ساحلية خضراء / Green coastal city", "في الصحراء / In the desert", "في الجبل / On a mountain", "في جزيرة بعيدة / Remote island"], ans: 0 },
+          { qAr: "لماذا سافر أخوه الأكبر وأخته؟", qEn: "Why did his brother and sister travel?", options: ["للعمل والدراسة / For work and study", "للعب / To play", "للسياحة / For tourism", "للصيد / For fishing"], ans: 0 }
+        ]
+      },
+      {
+        id: 2,
+        titleAr: "المستوى 2: خوف فارس المرضي",
+        titleEn: "Level 2: Fares's Phobia",
+        paragraph: "كان فارس يرفض المشاركة في أي رحلة مدرسية؛ مبررا ذلك بأنه لا يحب أن يترك والديه بمفردهما، كما أنه لا توجد مدينة بجمال مدينته، لكن في الحقيقة أصبح لدى فارس منذ الصغر خوف مرضي (فوبيا) من السفر.",
+        paragraphEn: "Fares refused to join any school trip, claiming he did not like leaving his parents alone and that no city matched his in beauty. In truth, since childhood Fares had a phobia of travel.",
+        words: [
+          { ar: "يرفض", en: "refuses" }, { ar: "المشاركة", en: "participation" }, { ar: "رحلة", en: "trip" },
+          { ar: "مدرسية", en: "school (adj.)" }, { ar: "يحب", en: "likes" }, { ar: "يترك", en: "leaves" },
+          { ar: "والديه", en: "his parents" }, { ar: "بمفردهما", en: "alone (two)" }, { ar: "مدينة", en: "city" },
+          { ar: "بجمال", en: "with beauty of" }, { ar: "الحقيقة", en: "the truth" }, { ar: "الصغر", en: "childhood" },
+          { ar: "خوف", en: "fear" }, { ar: "مرضي", en: "pathological" }, { ar: "السفر", en: "travel" }
+        ],
+        sentences: [
+          { ar: "كان فارس يرفض المشاركة في أي رحلة مدرسية", en: "Fares refused to participate in any school trip.", words: ["كان", "فارس", "يرفض", "المشاركة", "في", "أي", "رحلة", "مدرسية"] },
+          { ar: "لا يحب أن يترك والديه بمفردهما", en: "He does not like to leave his parents alone.", words: ["لا", "يحب", "أن", "يترك", "والديه", "بمفردهما"] },
+          { ar: "أصبح لدى فارس منذ الصغر خوف مرضي من السفر", en: "Since childhood Fares developed a phobia of travel.", words: ["أصبح", "لدى", "فارس", "منذ", "الصغر", "خوف", "مرضي", "من", "السفر"] }
+        ],
+        comprehension: [
+          { qAr: "ما السبب الحقيقي لرفض فارس السفر؟", qEn: "What is the real reason Fares refused travel?", options: ["خوف مرضي (فوبيا) من السفر / Travel phobia", "لا يحب المدرسة / Dislikes school", "لا يملك مالاً / No money", "يحب النوم / Likes sleeping"], ans: 0 }
+        ]
+      },
+      {
+        id: 3,
+        titleAr: "المستوى 3: الثقب الأسود",
+        titleEn: "Level 3: The Black Hole",
+        paragraph: "في كل مرة كان يذكر موضوع السفر أمام فارس، يتخيل السفر كالثقب الأسود الذي يبتلع الناس، ويجهل ما وراءه، كما كان يتصبب عرقا ثم ينهي الحديث مباشرة.",
+        paragraphEn: "Whenever travel was mentioned in front of Fares, he imagined it as a black hole that swallows people. He would sweat profusely and end the conversation immediately.",
+        words: [
+          { ar: "موضوع", en: "topic" }, { ar: "يتخيل", en: "imagines" }, { ar: "كالثقب", en: "like the hole" },
+          { ar: "الأسود", en: "the black" }, { ar: "يبتلع", en: "swallows" }, { ar: "الناس", en: "people" },
+          { ar: "يجهل", en: "does not know" }, { ar: "يتصبب", en: "pours / drips" }, { ar: "عرقا", en: "sweat" },
+          { ar: "ينهي", en: "ends" }, { ar: "الحديث", en: "conversation" }, { ar: "مباشرة", en: "immediately" }
+        ],
+        sentences: [
+          { ar: "يتخيل السفر كالثقب الأسود الذي يبتلع الناس", en: "He imagines travel like a black hole that swallows people.", words: ["يتخيل", "السفر", "كالثقب", "الأسود", "الذي", "يبتلع", "الناس"] },
+          { ar: "كان يتصبب عرقا ثم ينهي الحديث مباشرة", en: "He used to sweat profusely and end the conversation immediately.", words: ["كان", "يتصبب", "عرقا", "ثم", "ينهي", "الحديث", "مباشرة"] }
+        ],
+        comprehension: [
+          { qAr: "بماذا يتخيل فارس السفر؟", qEn: "What does Fares imagine travel to be like?", options: ["كالثقب الأسود / Like a black hole", "كالبستان / Like an orchard", "كالبحر / Like the sea", "كالبيت / Like a house"], ans: 0 }
+        ]
+      },
+      {
+        id: 4,
+        titleAr: "المستوى 4: الحل وفوائد السفر",
+        titleEn: "Level 4: Solution & Benefits",
+        paragraph: "تعرض فارس للسخرية من زملائه، فشعر بحزن خانق كالكابوس، وقرر أن يتحدث مع الأخصائي الاجتماعي الذي كشف له أن في السفر ترفيها عن النفس وتحصيلا للعلم واكتسابا للخبرات وتكوين صداقات جديدة والتحلي بالشجاعة.",
+        paragraphEn: "Fares faced mockery from his classmates and felt a suffocating sadness like a nightmare. He decided to talk with the school social worker, who revealed that travel brings recreation, knowledge, experiences, new friendships, and courage.",
+        words: [
+          { ar: "للسخرية", en: "to mockery" }, { ar: "زملائه", en: "his classmates" }, { ar: "بحزن", en: "with sadness" },
+          { ar: "كالكابوس", en: "like a nightmare" }, { ar: "قرر", en: "decided" }, { ar: "الأخصائي", en: "the specialist" },
+          { ar: "ترفيها", en: "recreation" }, { ar: "للعلم", en: "knowledge" }, { ar: "للخبرات", en: "experiences" },
+          { ar: "صداقات", en: "friendships" }, { ar: "بالشجاعة", en: "courage" }
+        ],
+        sentences: [
+          { ar: "شعر فارس بحزن خانق كالكابوس", en: "Fares felt a suffocating sadness like a nightmare.", words: ["شعر", "فارس", "بحزن", "خانق", "كالكابوس"] },
+          { ar: "قرر أن يتحدث مع الأخصائي الاجتماعي", en: "He decided to speak with the social worker.", words: ["قرر", "أن", "يتحدث", "مع", "الأخصائي", "الاجتماعي"] },
+          { ar: "في السفر ترفيه عن النفس وتحصيل للعلم", en: "Travel brings recreation and acquiring knowledge.", words: ["في", "السفر", "ترفيه", "عن", "النفس", "وتحصيل", "للعلم"] }
+        ],
+        comprehension: [
+          { qAr: "مع من تحدث فارس لحل مشكلته؟", qEn: "Who did Fares talk to in order to solve his problem?", options: ["الأخصائي الاجتماعي / Social worker", "زملائه الساخرين / Classmates", "الصياد / Fisherman", "السائق / Driver"], ans: 0 }
+        ]
+      }
+    ];
+
+    const QUESTION_TYPE_LABELS = {
+      ar_to_en: { label: "معنى الكلمة / AR → EN", color: "bg-indigo-600" },
+      en_to_ar: { label: "اختر الكلمة / EN → AR", color: "bg-sky-600" },
+      fill_blank: { label: "أكمل الجملة / Fill in Blank", color: "bg-emerald-600" },
+      order_sentence: { label: "رتّب الجملة / Order Sentence", color: "bg-amber-600" },
+      true_false: { label: "صح أم خطأ / True or False", color: "bg-slate-700" },
+      sent_trans: { label: "ترجمة الجملة / Sentence AR → EN", color: "bg-fuchsia-600" },
+      comprehension: { label: "فهم المقروء / Comprehension", color: "bg-orange-600" }
+    };
+
+    function pickDistractors(pool, correctVal, count = 3) {
+      const unique = pool.filter((x) => x !== correctVal);
+      const out = [];
+      for (let i = 0; i < unique.length && out.length < count; i++) out.push(unique[i]);
+      return out;
+    }
+
+    function generateLevelQuestions(levelIndex) {
+      const lv = STORY_DATA[levelIndex];
+      const allEn = lv.words.map((w) => w.en);
+      const allAr = lv.words.map((w) => w.ar);
+      const allEnSent = lv.sentences.map((s) => s.en);
+      const qs = [];
+
+      const makeMC = (arr, salt) => {
+        const mapped = arr.map((text, idx) => ({ text, isCorrect: idx === 0 }));
+        const shift = salt % mapped.length;
+        const rotated = [...mapped.slice(shift), ...mapped.slice(0, shift)];
+        return { options: rotated.map((m) => m.text), answer: rotated.findIndex((m) => m.isCorrect) };
+      };
+
+      // Build questions per sentence with rhythm:
+      // 3 MC -> 1 True/False -> 4 MC -> 1 Order -> (end of sentence: Golden Fish 5 Qs)
+      lv.sentences.forEach((s, sIdx) => {
+        const sNum = sIdx + 1;
+        const sWords = lv.words.filter((w) => s.words.includes(w.ar));
+        const wordsToAsk = sWords.length > 0 ? sWords : lv.words.slice(0, 3);
+        const mcPool = [];
+        const isTrue = sIdx % 2 === 0;
+        const shownEn = isTrue ? s.en : allEnSent[(sIdx + 1) % allEnSent.length];
+
+        wordsToAsk.forEach((w, wIdx) => {
+          const distEn = pickDistractors(allEn.slice(wIdx + 1).concat(allEn), w.en, 3);
+          const mcEn = makeMC([w.en, ...distEn], wIdx + mcPool.length);
+          mcPool.push({
+            sNum, type: "ar_to_en", word: w.ar, sentenceAr: s.ar, sentenceEn: s.en,
+            qAr: `ما معنى كلمة «${w.ar}» بالإنجليزية؟`, qEn: `What is the English meaning of "${w.ar}"?`,
+            options: mcEn.options, answer: mcEn.answer, isEnOptions: true, exp: `«${w.ar}» = "${w.en}"`
+          });
+
+          const distAr = pickDistractors(allAr.slice(wIdx + 1).concat(allAr), w.ar, 3);
+          const mcAr = makeMC([w.ar, ...distAr], wIdx + mcPool.length + 1);
+          mcPool.push({
+            sNum, type: "en_to_ar", word: w.en, sentenceAr: s.ar, sentenceEn: s.en,
+            qAr: "اختر الكلمة العربية الصحيحة:", qEn: `Choose the Arabic word for "${w.en}":`,
+            options: mcAr.options, answer: mcAr.answer, isEnOptions: false, exp: `"${w.en}" = «${w.ar}»`
+          });
+
+          const mcFill = makeMC([w.ar, ...distAr], wIdx + mcPool.length + 2);
+          mcPool.push({
+            sNum, type: "fill_blank", word: "", sentenceAr: s.ar.replace(w.ar, ".........."),
+            sentenceEn: `Hint / تلميح: "${w.en}"`,
+            qAr: "أكمل الجملة بالكلمة الصحيحة:", qEn: "Fill in the blank with the correct Arabic word:",
+            options: mcFill.options, answer: mcFill.answer, isEnOptions: false, exp: `«${w.ar}» (${w.en})`
+          });
+        });
+
+        let mcCountSinceBreak = 0;
+        let phase = 0; // 0 = wait for 3 MC -> TF, 1 = wait for 4 MC -> Order
+        mcPool.forEach((mcQ) => {
+          qs.push(mcQ);
+          mcCountSinceBreak++;
+          if (phase === 0 && mcCountSinceBreak >= 3) {
+            qs.push({
+              sNum, type: "true_false", word: "", sentenceAr: s.ar, sentenceEn: "",
+              qAr: `صح أم خطأ: هل تعني هذه الجملة "${shownEn}"؟`, qEn: `True or False: Does this mean "${shownEn}"?`,
+              options: ["صح / True ✓", "خطأ / False ✕"], answer: isTrue ? 0 : 1, isEnOptions: false, exp: `${s.ar} = "${s.en}"`
+            });
+            mcCountSinceBreak = 0;
+            phase = 1;
+          } else if (phase === 1 && mcCountSinceBreak >= 4) {
+            qs.push({
+              sNum, type: "order_sentence", word: "", sentenceAr: "", sentenceEn: `Hint / المعنى: ${s.en}`,
+              qAr: "رتّب الكلمات لتكوّن الجملة الصحيحة:", qEn: "Arrange the Arabic words in order:",
+              words: s.words, exp: s.ar
+            });
+            mcCountSinceBreak = 0;
+            phase = 0;
+          }
+        });
+
+        // Golden Fish Challenge at the END of every sentence (5 consecutive questions)
+        const distSent = pickDistractors(allEnSent.slice(sIdx + 1).concat(allEnSent), s.en, 3);
+        while (distSent.length < 3) distSent.push("Fares loves traveling across the sea.");
+        const mcSent = makeMC([s.en, ...distSent], sIdx + 1);
+        const comp = lv.comprehension[sIdx % lv.comprehension.length];
+        const firstW = wordsToAsk[0];
+        const mcFirst = makeMC([firstW.ar, ...pickDistractors(allAr, firstW.ar, 3)], sIdx + 2);
+
+        qs.push(
+          { sNum, type: "sent_trans", goldenFish: true, goldenStep: 1, word: "", sentenceAr: s.ar, sentenceEn: "", qAr: "👑 السمكة الذهبية (1/5): ما الترجمة الإنجليزية الصحيحة للجملة؟", qEn: "Golden Fish (1/5): Translate the sentence:", options: mcSent.options, answer: mcSent.answer, isEnOptions: true, exp: s.en },
+          { sNum, type: "order_sentence", goldenFish: true, goldenStep: 2, word: "", sentenceAr: "", sentenceEn: `Hint: ${s.en}`, qAr: "👑 السمكة الذهبية (2/5): رتّب الجملة الصحيحة:", qEn: "Golden Fish (2/5): Order the sentence:", words: s.words, exp: s.ar },
+          { sNum, type: "true_false", goldenFish: true, goldenStep: 3, word: "", sentenceAr: s.ar, sentenceEn: "", qAr: `👑 السمكة الذهبية (3/5): صح أم خطأ — الجملة تعني "${shownEn}"؟`, qEn: "Golden Fish (3/5): True or False?", options: ["صح / True ✓", "خطأ / False ✕"], answer: isTrue ? 0 : 1, isEnOptions: false, exp: s.en },
+          { sNum, type: "comprehension", goldenFish: true, goldenStep: 4, word: "", sentenceAr: "", sentenceEn: comp.qEn, qAr: `👑 السمكة الذهبية (4/5): ${comp.qAr}`, qEn: `Golden Fish (4/5): ${comp.qEn}`, options: comp.options, answer: comp.ans, isEnOptions: false, exp: comp.options[comp.ans] },
+          { sNum, type: "fill_blank", goldenFish: true, goldenStep: 5, word: "", sentenceAr: s.ar.replace(firstW.ar, ".........."), sentenceEn: `Hint: "${firstW.en}"`, qAr: "👑 السمكة الذهبية (5/5): أكمل الكلمة الناقصة:", qEn: "Golden Fish (5/5): Fill in the blank:", options: mcFirst.options, answer: mcFirst.answer, isEnOptions: false, exp: firstW.ar }
+        );
+      });
+
+      return qs;
+    }
+
+    const LEVEL_QUESTIONS = {
+      1: generateLevelQuestions(0),
+      2: generateLevelQuestions(1),
+      3: generateLevelQuestions(2),
+      4: generateLevelQuestions(3)
+    };
+
+    /* =========================================================================
+       3. SAFE WEB AUDIO ENGINE
+       ========================================================================= */
+    class SoundEngine {
+      constructor() { this.ctx = null; this.muted = false; }
+      init() {
+        try {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
+        } catch (e) { /* ignore */ }
+      }
+      toggle() { this.muted = !this.muted; return this.muted; }
+      play(freq, type = "sine", dur = 0.15, vol = 0.1, endFreq = null) {
+        if (this.muted) return;
+        try {
+          this.init();
+          if (!this.ctx) return;
+          const t = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, t);
+          if (endFreq !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t + dur);
+          g.gain.setValueAtTime(vol, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          osc.connect(g); g.connect(this.ctx.destination);
+          osc.start(t); osc.stop(t + dur);
+        } catch (e) { /* ignore */ }
+      }
+      cast() { this.play(520, "sine", 0.18, 0.09, 180); }
+      splash() { this.play(260, "triangle", 0.25, 0.14, 70); }
+      bite() { this.play(440, "square", 0.08, 0.07, 660); setTimeout(() => this.play(560, "square", 0.08, 0.07, 880), 90); }
+      correct() { this.play(523, "triangle", 0.12, 0.12); setTimeout(() => this.play(659, "triangle", 0.12, 0.12), 95); setTimeout(() => this.play(784, "triangle", 0.2, 0.14), 190); }
+      wrong() { this.play(220, "sawtooth", 0.2, 0.1, 130); }
+      coin() { this.play(987, "sine", 0.1, 0.1); setTimeout(() => this.play(1318, "sine", 0.2, 0.12), 80); }
+      rare() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.play(f, "triangle", 0.22, 0.12), i * 100)); }
+      monkey() { [600, 820, 740, 960].forEach((f, i) => setTimeout(() => this.play(f, "sine", 0.1, 0.11), i * 75)); }
+      breakdown() { this.play(140, "sawtooth", 0.3, 0.12, 65); }
+    }
+    const sfx = new SoundEngine();
+
+    /* =========================================================================
+       4. STATE & LOCALSTORAGE
+       ========================================================================= */
+    const SAVE_KEY = "word_fisher_complete_v5";
+    const state = {
+      money: 0,
+      bait: 10,
+      catches: 0,
+      energy: 100,
+      rodId: 0,
+      ownedRods: [0],
+      currentLevel: 1,
+      unlockedLevel: 1,
+      paidLevels: [1],
+      levelProgress: { 1: 0, 2: 0, 3: 0, 4: 0 },
+      castCount: 0,
+      totalAnswered: 0,
+      monkeyHungry: false,
+      monkeyDanceTimer: 0,
+      phase: "idle",
+      broken: false,
+      repairCost: 20,
+      currentFish: null,
+      goldenStreak: 0,
+      currentQuestion: null,
+      orderSelection: [],
+      orderShuffled: [],
+      sharkTimer: 0,
+      seagullTimer: 0,
+      chestTimer: 0,
+      screenShake: 0
+    };
+
+    function loadSave() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return;
+        const p = JSON.parse(raw);
+        if (typeof p.money === "number") state.money = p.money;
+        if (typeof p.bait === "number") state.bait = p.bait;
+        if (typeof p.catches === "number") state.catches = p.catches;
+        if (typeof p.energy === "number") state.energy = p.energy;
+        if (typeof p.rodId === "number") state.rodId = p.rodId;
+        if (Array.isArray(p.ownedRods)) state.ownedRods = p.ownedRods;
+        if (typeof p.currentLevel === "number") state.currentLevel = p.currentLevel;
+        if (typeof p.unlockedLevel === "number") state.unlockedLevel = p.unlockedLevel;
+        if (Array.isArray(p.paidLevels)) state.paidLevels = p.paidLevels;
+        if (p.levelProgress) state.levelProgress = p.levelProgress;
+      } catch (e) { /* ignore */ }
+    }
+    function persistSave() {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify({
+          money: state.money, bait: state.bait, catches: state.catches, energy: state.energy,
+          rodId: state.rodId, ownedRods: state.ownedRods,
+          currentLevel: state.currentLevel, unlockedLevel: state.unlockedLevel,
+          paidLevels: state.paidLevels, levelProgress: state.levelProgress
+        }));
+      } catch (e) { /* ignore */ }
+    }
+    loadSave();
+
+    /* =========================================================================
+       5. THREE.JS 3D SCENE (OCEAN, BOAT, FISHERMAN, MONKEY, ISLANDS, CLOUDS, EVENTS)
+       ========================================================================= */
+    let webglOk = false;
+    let scene, camera, renderer, ocean, oceanGeo, oceanBase, sunMesh;
+    let boatGroup, fisherGroup, monkeyGroup, bananaMesh, rodPivot, rodMat, flagMesh, bobber, fishingLine, lineGeo;
+    let sharkFin, seagull, gullWingL, gullWingR, chestMesh;
+    let activeFishMesh = null;
+    const clouds = [];
+    const ambientFish = [];
+    const particles = [];
+    let camYaw = 0.48, camPitch = 0.28, camDist = 12.2;
+
+    function createFishMesh(colorHex, scale = 1, shape = "small", isGolden = false) {
+      const g = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({
+        color: isGolden ? 0xfbbf24 : colorHex,
+        emissive: isGolden ? 0xd97706 : (shape === "crystal" ? 0x06b6d4 : 0x000000),
+        emissiveIntensity: isGolden ? 0.55 : (shape === "crystal" ? 0.45 : 0),
+        roughness: 0.25, metalness: isGolden || shape === "royal" ? 0.7 : 0.2, flatShading: true
+      });
+      const len = shape === "sword" || shape === "shark" ? 1.85 : 1.35;
+      const bodyGeo = new THREE.SphereGeometry(0.55, 10, 8);
+      bodyGeo.scale(0.65, 0.85, len);
+      g.add(new THREE.Mesh(bodyGeo, mat));
+      const tailMat = new THREE.MeshStandardMaterial({ color: isGolden ? 0xfef08a : colorHex, flatShading: true });
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.48, 0.82, 4), tailMat);
+      tail.rotation.x = -Math.PI / 2; tail.scale.set(0.35, 1, 1); tail.position.z = -len * 0.62; tail.name = "tail"; g.add(tail);
+      const fin = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.62, 4), tailMat);
+      fin.position.set(0, 0.55, 0); fin.scale.set(0.3, 1, 1); g.add(fin);
+      if (shape === "sword") {
+        const sword = new THREE.Mesh(new THREE.ConeGeometry(0.08, 1.3, 6), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
+        sword.rotation.x = Math.PI / 2; sword.position.z = len * 0.85; g.add(sword);
+      }
+      if (isGolden || shape === "royal") {
+        const crown = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.36, 6), new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xd97706, emissiveIntensity: 0.6 }));
+        crown.position.set(0, 0.72, 0.22); g.add(crown);
+      }
+      g.scale.setScalar(scale);
+      return g;
+    }
+
+    function createIsland(x, z, radius) {
+      const g = new THREE.Group();
+      const sand = new THREE.Mesh(
+        new THREE.ConeGeometry(radius, radius * 0.55, 8),
+        new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.9, flatShading: true })
+      );
+      sand.position.y = 0.2;
+      g.add(sand);
+      const grass = new THREE.Mesh(
+        new THREE.ConeGeometry(radius * 0.72, radius * 0.45, 7),
+        new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.85, flatShading: true })
+      );
+      grass.position.y = radius * 0.3;
+      g.add(grass);
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.28, 3.2, 6),
+        new THREE.MeshStandardMaterial({ color: 0x92400e, flatShading: true })
+      );
+      trunk.position.set(0, 2.0, 0);
+      g.add(trunk);
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, flatShading: true });
+      for (let i = 0; i < 4; i++) {
+        const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.85, 2.4, 5), leafMat);
+        leaf.position.set(0, 3.55, 0);
+        leaf.rotation.z = 1.05;
+        leaf.rotation.y = (i * Math.PI) / 2;
+        g.add(leaf);
+      }
+      g.position.set(x, -0.35, z);
+      return g;
+    }
+
+    function spawnParticles(pos, count, colorHex, speed, size) {
+      if (!webglOk || !scene) return;
+      const geo = new THREE.SphereGeometry(size, 6, 6);
+      const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 1 });
+      for (let i = 0; i < count; i++) {
+        const m = new THREE.Mesh(geo, mat.clone());
+        m.position.copy(pos);
+        m.userData = {
+          vx: (Math.random() - 0.5) * speed * 2,
+          vy: Math.random() * speed * 1.8 + 0.05,
+          vz: (Math.random() - 0.5) * speed * 2,
+          life: 1
+        };
+        scene.add(m);
+        particles.push(m);
+      }
+    }
+
+    function applyLevelTheme(lvId) {
+      if (!webglOk || !scene) return;
+      const th = LEVEL_THEMES[lvId] || LEVEL_THEMES[1];
+      scene.background.setHex(th.sky);
+      scene.fog.color.setHex(th.fog);
+      ocean.material.color.setHex(th.water);
+      sunMesh.material.color.setHex(th.sun);
+    }
+
+    function init3D() {
+      try {
+        if (typeof THREE === "undefined") return;
+        const canvas = document.getElementById("game-canvas");
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x38bdf8);
+        scene.fog = new THREE.FogExp2(0x7dd3fc, 0.012);
+
+        camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 250);
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+
+        scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x0369a1, 1.05));
+        const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.3);
+        sunLight.position.set(18, 28, 12);
+        scene.add(sunLight);
+
+        sunMesh = new THREE.Mesh(new THREE.SphereGeometry(3.6, 18, 18), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+        sunMesh.position.set(42, 34, -48);
+        scene.add(sunMesh);
+
+        // Ocean
+        oceanGeo = new THREE.PlaneGeometry(160, 160, 40, 40);
+        oceanGeo.rotateX(-Math.PI / 2);
+        ocean = new THREE.Mesh(oceanGeo, new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.25, metalness: 0.18, flatShading: true }));
+        scene.add(ocean);
+        oceanBase = oceanGeo.attributes.position.array.slice();
+
+        // Islands
+        scene.add(createIsland(-26, -24, 6.2));
+        scene.add(createIsland(28, -32, 7.5));
+        scene.add(createIsland(-32, 18, 4.8));
+
+        // Clouds
+        for (let i = 0; i < 4; i++) {
+          const g = new THREE.Group();
+          const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true });
+          for (let j = 0; j < 4; j++) {
+            const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(1.4 + Math.random() * 0.5, 0), mat);
+            puff.position.set((j - 1.5) * 1.4, Math.random() * 0.35, 0);
+            g.add(puff);
+          }
+          g.position.set(-24 + i * 16, 14 + (i % 2) * 3, -22 - i * 4);
+          g.scale.setScalar(1.3);
+          scene.add(g);
+          clouds.push(g);
+        }
+
+        // Boat
+        boatGroup = new THREE.Group();
+        scene.add(boatGroup);
+        const plankDark = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8, flatShading: true });
+        const plankLight = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.72, flatShading: true });
+        const trimMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.6 });
+
+        boatGroup.add(new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.55, 5.1), plankDark));
+        const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.65, 5.2), plankLight);
+        sideL.position.set(-1.3, 0.52, 0); sideL.rotation.z = 0.14; boatGroup.add(sideL);
+        const sideR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.65, 5.2), plankLight);
+        sideR.position.set(1.3, 0.52, 0); sideR.rotation.z = -0.14; boatGroup.add(sideR);
+        const bow = new THREE.Mesh(new THREE.ConeGeometry(1.85, 2.0, 4), plankLight);
+        bow.rotation.x = Math.PI / 2; bow.rotation.z = Math.PI / 4; bow.scale.set(1.05, 1, 0.6); bow.position.set(0, 0.3, 3.45); boatGroup.add(bow);
+        const stern = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.9, 0.28), plankDark);
+        stern.position.set(0, 0.45, -2.55); boatGroup.add(stern);
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.12, 4.9), new THREE.MeshStandardMaterial({ color: 0x92400e }));
+        deck.position.y = 0.32; boatGroup.add(deck);
+        const bench = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.16, 0.7), plankLight);
+        bench.position.set(0, 0.68, -0.35); boatGroup.add(bench);
+        const tackleBox = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.42, 0.5), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+        tackleBox.position.set(-0.68, 0.58, 0.6); boatGroup.add(tackleBox);
+        const oar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.2, 6), trimMat);
+        oar.rotation.x = Math.PI / 2; oar.position.set(-1.38, 0.92, 0.1); boatGroup.add(oar);
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.4, 8), plankDark);
+        mast.position.set(0.95, 2.1, -1.4); boatGroup.add(mast);
+        flagMesh = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.48, 0.05), new THREE.MeshStandardMaterial({ color: 0x10b981 }));
+        flagMesh.position.set(0.45, 3.45, -1.4); boatGroup.add(flagMesh);
+        const lanternPost = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 1.5, 6), plankDark);
+        lanternPost.position.set(0.82, 1.3, 2.25); boatGroup.add(lanternPost);
+        const lanternGlass = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+        lanternGlass.position.set(0.65, 2.0, 2.25); boatGroup.add(lanternGlass);
+
+        // Detailed Fisherman
+        fisherGroup = new THREE.Group();
+        fisherGroup.position.set(0, 0.76, -0.1);
+        boatGroup.add(fisherGroup);
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.9, 10), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+        torso.position.y = 0.68; fisherGroup.add(torso);
+        const vest = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.72, 0.58), new THREE.MeshStandardMaterial({ color: 0xf97316 }));
+        vest.position.y = 0.68; fisherGroup.add(vest);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 14), new THREE.MeshStandardMaterial({ color: 0xfdba74 }));
+        head.position.y = 1.44; fisherGroup.add(head);
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+        const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), eyeMat); eyeL.position.set(-0.12, 1.48, 0.29);
+        const eyeR = eyeL.clone(); eyeR.position.x = 0.12; fisherGroup.add(eyeL, eyeR);
+        const beard = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 8), new THREE.MeshStandardMaterial({ color: 0x451a03, flatShading: true }));
+        beard.scale.set(1.05, 0.7, 0.75); beard.position.set(0, 1.24, 0.2); fisherGroup.add(beard);
+        const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.72, 0.07, 14), new THREE.MeshStandardMaterial({ color: 0xfde047 }));
+        hatBrim.position.y = 1.72; fisherGroup.add(hatBrim);
+        const hatRibbon = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.39, 0.11, 12), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+        hatRibbon.position.y = 1.79; fisherGroup.add(hatRibbon);
+        const hatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.37, 0.32, 12), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+        hatTop.position.y = 1.94; fisherGroup.add(hatTop);
+
+        // 3D Monkey Companion sitting on the deck beside the fisherman
+        monkeyGroup = new THREE.Group();
+        monkeyGroup.position.set(-0.82, 0.85, -1.15);
+        boatGroup.add(monkeyGroup);
+        const furMat = new THREE.MeshStandardMaterial({ color: 0x713f12, roughness: 0.85, flatShading: true });
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.75 });
+        const mBody = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 10), furMat);
+        mBody.scale.set(1, 1.2, 0.9); mBody.position.y = 0.26; monkeyGroup.add(mBody);
+        const mHead = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), furMat);
+        mHead.position.y = 0.62; monkeyGroup.add(mHead);
+        const mFace = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), skinMat);
+        mFace.position.set(0, 0.6, 0.12); monkeyGroup.add(mFace);
+        const mEarL = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), furMat); mEarL.position.set(-0.22, 0.65, 0);
+        const mEarR = mEarL.clone(); mEarR.position.x = 0.22; monkeyGroup.add(mEarL, mEarR);
+        const mEyeL = new THREE.Mesh(new THREE.SphereGeometry(0.028, 6, 6), eyeMat); mEyeL.position.set(-0.06, 0.64, 0.24);
+        const mEyeR = mEyeL.clone(); mEyeR.position.x = 0.06; monkeyGroup.add(mEyeL, mEyeR);
+        const mArmL = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.36, 6), furMat);
+        mArmL.position.set(-0.28, 0.35, 0.05); mArmL.rotation.z = 0.5; mArmL.name = "armL";
+        const mArmR = mArmL.clone(); mArmR.position.x = 0.28; mArmR.rotation.z = -0.5; mArmR.name = "armR";
+        monkeyGroup.add(mArmL, mArmR);
+        const mTail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.55, 6), furMat);
+        mTail.position.set(0, 0.3, -0.32); mTail.rotation.x = -0.7; monkeyGroup.add(mTail);
+
+        // 3D Banana (shown when feeding monkey)
+        bananaMesh = new THREE.Mesh(
+          new THREE.TorusGeometry(0.18, 0.05, 8, 12, Math.PI * 0.85),
+          new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.25 })
+        );
+        bananaMesh.position.set(0.16, 0.48, 0.28);
+        bananaMesh.rotation.z = Math.PI * 0.65;
+        bananaMesh.visible = false;
+        monkeyGroup.add(bananaMesh);
+
+        // Fishing Rod & Line
+        rodPivot = new THREE.Group();
+        rodPivot.position.set(0.38, 0.92, 0.28);
+        fisherGroup.add(rodPivot);
+        rodMat = new THREE.MeshStandardMaterial({ color: RODS[0].rodColor, roughness: 0.35, metalness: 0.35 });
+        const rodMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.08, 4.9, 8), rodMat);
+        rodMesh.position.set(0, 1.48, 1.95); rodMesh.rotation.x = 0.85; rodPivot.add(rodMesh);
+
+        bobber = new THREE.Group();
+        const bobTop = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+        const bobBot = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+        bobBot.position.y = -0.09; bobber.add(bobTop, bobBot); bobber.position.set(0.5, 0.05, 6.4); scene.add(bobber);
+
+        lineGeo = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 16 }, () => new THREE.Vector3()));
+        fishingLine = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xffffff }));
+        scene.add(fishingLine);
+
+        // Ambient Fish
+        for (let i = 0; i < 6; i++) {
+          const f = createFishMesh([0x60a5fa, 0xfb923c, 0xfacc15, 0x22d3ee][i % 4], 0.55, "small", false);
+          f.userData = { angle: (i / 6) * Math.PI * 2, radius: 9 + Math.random() * 6, speed: 0.22 + Math.random() * 0.14 };
+          scene.add(f); ambientFish.push(f);
+        }
+
+        // Shark Fin
+        sharkFin = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.35, 4), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, flatShading: true }));
+        sharkFin.scale.set(0.28, 1, 1); sharkFin.visible = false; scene.add(sharkFin);
+
+        // Seagull
+        seagull = new THREE.Group();
+        const gullBody = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+        gullBody.scale.set(0.7, 0.65, 1.5);
+        gullWingL = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.4), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+        gullWingL.position.x = -0.6;
+        gullWingR = gullWingL.clone(); gullWingR.position.x = 0.6;
+        seagull.add(gullBody, gullWingL, gullWingR); seagull.visible = false; scene.add(seagull);
+
+        // 3D Mystery Chest
+        chestMesh = new THREE.Group();
+        const cBox = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.72, 0.72), new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.7 }));
+        const cTrim = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.14, 0.76), new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.7, roughness: 0.25 }));
+        cTrim.position.y = 0.1;
+        chestMesh.add(cBox, cTrim);
+        chestMesh.visible = false;
+        scene.add(chestMesh);
+
+        // Camera orbit controls
+        let dragging = false, lx = 0, ly = 0;
+        canvas.addEventListener("mousedown", (e) => { dragging = true; lx = e.clientX; ly = e.clientY; });
+        window.addEventListener("mouseup", () => { dragging = false; });
+        window.addEventListener("mousemove", (e) => {
+          if (!dragging) return;
+          camYaw -= (e.clientX - lx) * 0.006;
+          camPitch = Math.max(0.14, Math.min(0.85, camPitch + (e.clientY - ly) * 0.005));
+          lx = e.clientX; ly = e.clientY;
+        });
+        canvas.addEventListener("touchstart", (e) => {
+          if (e.touches.length === 1) { dragging = true; lx = e.touches[0].clientX; ly = e.touches[0].clientY; }
+        }, { passive: true });
+        window.addEventListener("touchend", () => { dragging = false; });
+        window.addEventListener("touchmove", (e) => {
+          if (!dragging || e.touches.length !== 1) return;
+          camYaw -= (e.touches[0].clientX - lx) * 0.006;
+          camPitch = Math.max(0.14, Math.min(0.85, camPitch + (e.touches[0].clientY - ly) * 0.005));
+          lx = e.touches[0].clientX; ly = e.touches[0].clientY;
+        }, { passive: true });
+        window.addEventListener("resize", () => {
+          if (!camera || !renderer) return;
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        webglOk = true;
+      } catch (e) {
+        webglOk = false;
+      }
+    }
+
+    /* =========================================================================
+       6. HUD, TOASTS, FOOD & MONKEY ACTIONS
+       ========================================================================= */
+    const elMoney = document.getElementById("ui-money");
+    const elBait = document.getElementById("ui-bait");
+    const elCatches = document.getElementById("ui-catches");
+    const elEnergyText = document.getElementById("ui-energy-text");
+    const elEnergyBar = document.getElementById("ui-energy-bar");
+    const elLevelName = document.getElementById("ui-level-name");
+    const elRodName = document.getElementById("ui-rod-name");
+    const elBoatStatus = document.getElementById("ui-boat-status");
+    const elCastBtn = document.getElementById("cast-btn");
+    const elCastBtnText = document.getElementById("cast-btn-text");
+    const elStatusHint = document.getElementById("status-hint");
+    const elStruggleBanner = document.getElementById("struggle-banner");
+    const elStruggleText = document.getElementById("struggle-text");
+    const elMonkeyBubble = document.getElementById("monkey-hunger-bubble");
+
+    function updateHUD() {
+      const list = LEVEL_QUESTIONS[state.currentLevel];
+      const qIdx = Math.min(state.levelProgress[state.currentLevel], list.length - 1);
+      const q = list[qIdx];
+      applyLevelTheme(state.currentLevel);
+
+      elMoney.textContent = `$${state.money.toLocaleString()}`;
+      elBait.textContent = state.bait;
+      elCatches.textContent = state.catches;
+      elEnergyText.textContent = `${Math.round(state.energy)}%`;
+      elEnergyBar.style.width = `${Math.max(0, Math.min(100, state.energy))}%`;
+      elEnergyBar.className = state.energy > 50
+        ? "h-full bg-gradient-to-r from-emerald-400 to-lime-300 transition-all duration-300"
+        : state.energy > 25
+          ? "h-full bg-gradient-to-r from-amber-400 to-yellow-300 transition-all duration-300"
+          : "h-full bg-gradient-to-r from-rose-500 to-orange-400 transition-all duration-300";
+
+      elLevelName.textContent = `L${state.currentLevel} • S${q ? q.sNum : 1} • Q${Math.min(state.levelProgress[state.currentLevel] + 1, list.length)}/${list.length}`;
+      elRodName.textContent = RODS[state.rodId].name;
+      elBoatStatus.textContent = state.broken ? "⚠️ معطل / Broken" : "⛵ سليم / OK";
+      elBoatStatus.className = state.broken ? "text-xs font-extrabold text-rose-400" : "text-xs font-extrabold text-emerald-300";
+
+      if (webglOk && rodMat) {
+        const rod = RODS[state.rodId];
+        rodMat.color.setHex(rod.rodColor);
+        rodMat.emissive.setHex(rod.emissive);
+        rodMat.emissiveIntensity = rod.id >= 2 ? 0.45 : 0;
+      }
+
+      const busy = state.phase !== "idle" || state.broken;
+      elCastBtn.disabled = busy || state.bait <= 0;
+      if (state.broken) elCastBtnText.textContent = "أصلح القارب أولاً / Repair Boat";
+      else if (state.bait <= 0) elCastBtnText.textContent = "نفد الطُعم / Buy Bait";
+      else if (state.phase === "idle") {
+        const nextQ = list[state.levelProgress[state.currentLevel] % list.length];
+        elCastBtnText.textContent = nextQ && nextQ.goldenFish ? "👑 ارمِ للسمكة الذهبية / Cast Golden!" : "ارمِ الصنارة / Cast Line";
+      } else {
+        elCastBtnText.textContent = "جارٍ الصيد... / Fishing...";
+      }
+
+      if (!state.monkeyHungry && elMonkeyBubble) elMonkeyBubble.classList.add("hidden");
+    }
+
+    function showToast(msg, colorClass = "bg-emerald-600") {
+      const box = document.getElementById("toast-container");
+      const el = document.createElement("div");
+      el.className = `toast-anim px-5 py-2.5 rounded-2xl ${colorClass} text-white font-black text-xs sm:text-sm shadow-xl border border-white/30 whitespace-nowrap`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 3200);
+    }
+
+    function feedMonkey() {
+      sfx.init();
+      if (state.money < 15) {
+        showToast("تحتاج $15 لشراء الموز! / Need $15 for a banana!", "bg-rose-600");
+        return;
+      }
+      state.money -= 15;
+      state.monkeyHungry = false;
+      state.monkeyDanceTimer = 3.0;
+      if (elMonkeyBubble) elMonkeyBubble.classList.add("hidden");
+      sfx.monkey();
+      if (webglOk && monkeyGroup) {
+        const wp = new THREE.Vector3();
+        monkeyGroup.getWorldPosition(wp);
+        wp.y += 0.9;
+        spawnParticles(wp, 14, 0xfacc15, 0.2, 0.16);
+      }
+      showToast("🐒 القرد سعيد ويقفز بالموزة! / Monkey is happy & dancing!", "bg-amber-600");
+      persistSave(); updateHUD();
+      if (!document.getElementById("shop-modal").classList.contains("hidden")) renderShop();
+    }
+
+    function eatFood() {
+      sfx.init();
+      if (state.money < 20) {
+        showToast("تحتاج $20 لشراء الطعام! / Need $20 for food!", "bg-rose-600");
+        return;
+      }
+      state.money -= 20;
+      state.energy = 100;
+      sfx.coin();
+      showToast("🍔 تناول الصياد وجبة شهية واستعاد 100% من الطاقة! / Full energy!", "bg-emerald-600");
+      persistSave(); updateHUD();
+      if (!document.getElementById("shop-modal").classList.contains("hidden")) renderShop();
+    }
+
+    /* =========================================================================
+       7. MYSTERY CHESTS & X-O MINI-GAME
+       ========================================================================= */
+    function openMysteryChest() {
+      state.chestTimer = 2.6;
+      const roll = Math.random();
+      const iconEl = document.getElementById("chest-icon");
+      const titleEl = document.getElementById("chest-title");
+      const arEl = document.getElementById("chest-msg-ar");
+      const enEl = document.getElementById("chest-msg-en");
+
+      if (roll < 0.4) {
+        const prize = Math.floor(Math.random() * 151) + 50; // $50 - $200
+        state.money += prize;
+        sfx.rare();
+        iconEl.textContent = "💰🧰";
+        titleEl.textContent = "كنز ثمين! / Treasure Chest!";
+        arEl.textContent = `مبروك! وجدت داخل الصندوق الغامض $${prize}!`;
+        enEl.textContent = `Congrats! You found $${prize} inside the mystery chest!`;
+        if (webglOk) spawnParticles(new THREE.Vector3(0, 2.2, 2.5), 22, 0xfacc15, 0.25, 0.25);
+        persistSave(); updateHUD();
+        document.getElementById("chest-modal").classList.remove("hidden");
+      } else if (roll < 0.72) {
+        const msg = FUNNY_MESSAGES[Math.floor(Math.random() * FUNNY_MESSAGES.length)];
+        sfx.coin();
+        iconEl.textContent = "📜🤣";
+        titleEl.textContent = "رسالة قديمة مضحكة! / Funny Old Message!";
+        arEl.textContent = msg.ar;
+        enEl.textContent = msg.en;
+        document.getElementById("chest-modal").classList.remove("hidden");
+      } else {
+        sfx.breakdown();
+        iconEl.textContent = "⚙️💥";
+        titleEl.textContent = "صندوق مفخخ! / Sabotage Chest!";
+        arEl.textContent = "أوه! كان الصندوق مليئاً بمسامير صدئة عطّلت القارب!";
+        enEl.textContent = "Oh no! The chest contained rusty junk that broke the boat!";
+        document.getElementById("chest-modal").classList.remove("hidden");
+        state.broken = true;
+        state.repairCost = Math.min(80, 20 + state.currentLevel * 12);
+        updateHUD();
+      }
+    }
+
+    let xoBoard = Array(9).fill("");
+    let xoActive = false;
+
+    function openXOGame() {
+      xoBoard = Array(9).fill("");
+      xoActive = true;
+      document.getElementById("xo-status").textContent = "دورك (X) — اكسب للمتابعة! / Your turn (X) — win to continue!";
+      document.getElementById("xo-retry-btn").classList.add("hidden");
+      renderXOBoard();
+      document.getElementById("xo-modal").classList.remove("hidden");
+    }
+
+    function checkXOWin(b, p) {
+      const wins = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+      return wins.some(([a, c, d]) => b[a] === p && b[c] === p && b[d] === p);
+    }
+
+    function renderXOBoard() {
+      const box = document.getElementById("xo-board");
+      box.innerHTML = "";
+      xoBoard.forEach((val, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `btn-3d h-20 rounded-2xl border-2 text-3xl font-black flex items-center justify-center cursor-pointer ${
+          val === "X" ? "bg-sky-100 border-sky-400 text-sky-700"
+          : val === "O" ? "bg-rose-100 border-rose-400 text-rose-700"
+          : "bg-slate-50 border-slate-300 hover:bg-indigo-50"
+        }`;
+        btn.textContent = val;
+        btn.disabled = !xoActive || val !== "";
+        btn.onclick = () => playXOMove(idx);
+        box.appendChild(btn);
+      });
+    }
+
+    function playXOMove(idx) {
+      if (!xoActive || xoBoard[idx] !== "") return;
+      xoBoard[idx] = "X";
+      sfx.coin();
+      if (checkXOWin(xoBoard, "X")) {
+        xoActive = false;
+        sfx.rare();
+        document.getElementById("xo-status").textContent = "🎉 فزت! يمكنك متابعة الصيد الآن! / You won! Returning to fishing...";
+        renderXOBoard();
+        setTimeout(() => {
+          document.getElementById("xo-modal").classList.add("hidden");
+          showToast("🎉 ممتاز! فزت في تحدي X-O! / X-O Won!", "bg-indigo-600");
+        }, 1200);
+        return;
+      }
+      if (!xoBoard.includes("")) {
+        xoActive = false;
+        document.getElementById("xo-status").textContent = "تعادل! حاول مرة أخرى لتفوز / Draw! Try again to win!";
+        document.getElementById("xo-retry-btn").classList.remove("hidden");
+        renderXOBoard();
+        return;
+      }
+      // Fair AI move
+      const empty = xoBoard.map((v, i) => (v === "" ? i : -1)).filter((i) => i >= 0);
+      const aiIdx = empty[Math.floor(Math.random() * empty.length)];
+      xoBoard[aiIdx] = "O";
+      if (checkXOWin(xoBoard, "O")) {
+        xoActive = false;
+        sfx.wrong();
+        document.getElementById("xo-status").textContent = "خسرت هذه الجولة! أعد المحاولة / You lost! Try again!";
+        document.getElementById("xo-retry-btn").classList.remove("hidden");
+      }
+      renderXOBoard();
+    }
+
+    document.getElementById("xo-retry-btn").onclick = openXOGame;
+
+    /* =========================================================================
+       8. FISHING, QUESTIONS, GOLDEN FISH (5 Qs), & SEA EVENTS
+       ========================================================================= */
+    function pickFish() {
+      const list = LEVEL_QUESTIONS[state.currentLevel];
+      const nextQ = list[state.levelProgress[state.currentLevel] % list.length];
+      const isGolden = Boolean(nextQ && nextQ.goldenFish);
+      const r = RODS[state.rodId];
+      return {
+        isGolden,
+        name: isGolden ? "سمكة ذهبية نادرة / Golden Fish" : r.fishName,
+        value: isGolden ? Math.max(150, r.fishValue * 5) : r.fishValue,
+        color: isGolden ? 0xfbbf24 : r.fishColor,
+        shape: isGolden ? "royal" : r.shape,
+        scale: isGolden ? 1.85 : r.fishScale
+      };
+    }
+
+    function triggerBreakdown(titleAr, descAr, cost) {
+      state.broken = true;
+      state.repairCost = cost;
+      sfx.breakdown();
+      document.getElementById("repair-title").textContent = titleAr;
+      document.getElementById("repair-desc").textContent = descAr;
+      document.getElementById("repair-cost-text").textContent = `$${cost}`;
+      document.getElementById("repair-modal").classList.remove("hidden");
+      updateHUD();
+    }
+
+    function startCast() {
+      sfx.init();
+      if (state.phase !== "idle" || state.broken) return;
+      if (state.bait <= 0) { showToast("نفد الطُعم! اشترِ من المتجر / Out of bait!", "bg-rose-600"); return; }
+
+      state.castCount++;
+      state.energy = Math.max(0, state.energy - 6);
+
+      // Random Event 1: Mystery Chest (10%)
+      if (state.castCount > 1 && Math.random() < 0.10) {
+        openMysteryChest();
+        updateHUD();
+        return;
+      }
+      // Random Event 2: Shark Attack (10%)
+      if (state.castCount > 2 && Math.random() < 0.10) {
+        state.sharkTimer = 2.6;
+        state.screenShake = 0.55;
+        showToast("🦈 هجوم سمكة قرش! | Shark Attack!", "bg-rose-700");
+        triggerBreakdown("🦈 هجوم سمكة قرش! / Shark Attack!", "صدمت سمكة قرش القارب وتسببت بعطل يحتاج إصلاحاً! / A shark bumped the boat!", Math.min(80, 20 + state.currentLevel * 15));
+        return;
+      }
+      // Random Event 3: Boat Breakdown (8%)
+      if (state.castCount > 3 && Math.random() < 0.08) {
+        triggerBreakdown("⚠️ تعطّل المحرك! / Engine Breakdown!", "تعرّض المحرك لعطل مفاجئ ويحتاج صيانة! / The engine broke down!", Math.min(80, 20 + state.rodId * 10));
+        return;
+      }
+      // Random Event 4: Seagull Theft (8%)
+      if (state.castCount > 2 && Math.random() < 0.08) {
+        state.bait--;
+        state.seagullTimer = 2.4;
+        sfx.wrong();
+        showToast("🐦 خطف الطائر السمكة والطُعم! | Seagull stole it!", "bg-amber-600");
+        persistSave(); updateHUD(); return;
+      }
+
+      // Consume 1 bait per cast
+      state.bait--;
+      state.phase = "casting";
+      sfx.cast();
+      elStatusHint.textContent = "انتظر السمكة... / Waiting for a bite...";
+      updateHUD();
+
+      setTimeout(() => {
+        sfx.splash();
+        if (webglOk && bobber) spawnParticles(new THREE.Vector3(bobber.position.x, 0.15, bobber.position.z), 14, 0xe0f2fe, 0.22, 0.26);
+        state.currentFish = pickFish();
+        state.goldenStreak = 0;
+        state.phase = "biting";
+
+        if (webglOk && scene) {
+          if (activeFishMesh) scene.remove(activeFishMesh);
+          activeFishMesh = createFishMesh(state.currentFish.color, state.currentFish.scale, state.currentFish.shape, state.currentFish.isGolden);
+          activeFishMesh.position.set(bobber.position.x, -0.35, bobber.position.z);
+          scene.add(activeFishMesh);
+        }
+
+        sfx.bite();
+        if (state.currentFish.isGolden || state.rodId >= 3) {
+          elStruggleText.textContent = state.currentFish.isGolden
+            ? "👑 السمكة الذهبية تقاوم! / Golden Fish fighting!"
+            : "💦 سمكة ضخمة تقاوم! / Heavy fish fighting!";
+          elStruggleBanner.classList.remove("hidden");
+        }
+        setTimeout(() => { state.phase = "question"; openQuestionModal(); }, 750);
+      }, 750);
+    }
+
+    function openQuestionModal() {
+      const list = LEVEL_QUESTIONS[state.currentLevel];
+      const qIdx = state.levelProgress[state.currentLevel] % list.length;
+      const q = list[qIdx];
+      state.currentQuestion = q;
+
+      const meta = QUESTION_TYPE_LABELS[q.type];
+      const badge = document.getElementById("q-type-badge");
+      badge.textContent = meta.label;
+      badge.className = `px-3 py-1 rounded-full text-xs font-black text-white ${meta.color}`;
+      document.getElementById("q-level-badge").textContent = `L${state.currentLevel} • S${q.sNum} • Q${qIdx + 1}/${list.length}`;
+
+      const pct = Math.max(4, Math.round(((qIdx + 1) / list.length) * 100));
+      document.getElementById("q-progress-bar").style.width = `${pct}%`;
+
+      const gBadge = document.getElementById("q-golden-badge");
+      if (state.currentFish && state.currentFish.isGolden) {
+        gBadge.textContent = `👑 ذهبية / Golden (${state.goldenStreak + 1}/5)`;
+        gBadge.classList.remove("hidden");
+      } else {
+        gBadge.classList.add("hidden");
+      }
+
+      document.getElementById("q-value-badge").textContent = `$${state.currentFish.value.toLocaleString()}`;
+
+      const wordEl = document.getElementById("q-word-highlight");
+      if (q.word) { wordEl.textContent = q.word; wordEl.classList.remove("hidden"); }
+      else wordEl.classList.add("hidden");
+
+      document.getElementById("q-text").textContent = q.qAr;
+      const qEn = document.getElementById("q-text-en");
+      if (q.qEn) { qEn.textContent = q.qEn; qEn.classList.remove("hidden"); }
+      else qEn.classList.add("hidden");
+
+      const sentAr = document.getElementById("q-sentence-box");
+      if (q.sentenceAr) { sentAr.textContent = `📝 «${q.sentenceAr}»`; sentAr.classList.remove("hidden"); }
+      else sentAr.classList.add("hidden");
+
+      const sentEn = document.getElementById("q-sentence-en-box");
+      if (q.sentenceEn) { sentEn.textContent = q.sentenceEn; sentEn.classList.remove("hidden"); }
+      else sentEn.classList.add("hidden");
+
+      document.getElementById("q-feedback").classList.add("hidden");
+      const optBox = document.getElementById("q-options");
+      const orderBox = document.getElementById("q-order-container");
+
+      if (q.type === "order_sentence") {
+        optBox.classList.add("hidden"); orderBox.classList.remove("hidden");
+        state.orderSelection = [];
+        state.orderShuffled = [...q.words].sort(() => Math.random() - 0.5);
+        if (state.orderShuffled.join(" ") === q.words.join(" ")) state.orderShuffled.reverse();
+        renderOrderChips();
+      } else {
+        orderBox.classList.add("hidden"); optBox.classList.remove("hidden"); optBox.innerHTML = "";
+        q.options.forEach((optText, i) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.dir = q.isEnOptions ? "ltr" : "rtl";
+          btn.className = `btn-3d w-full ${q.isEnOptions ? "text-left en-sub" : "text-right"} p-3.5 rounded-2xl border-2 border-slate-200 bg-white hover:bg-sky-50 hover:border-sky-400 font-bold text-slate-800 text-sm sm:text-base transition cursor-pointer`;
+          btn.textContent = optText;
+          btn.onclick = () => handleAnswer(i === q.answer, btn);
+          optBox.appendChild(btn);
+        });
+      }
+      document.getElementById("question-modal").classList.remove("hidden");
+    }
+
+    function renderOrderChips() {
+      const ans = document.getElementById("q-order-answer");
+      const pool = document.getElementById("q-order-pool");
+      ans.innerHTML = ""; pool.innerHTML = "";
+      if (state.orderSelection.length === 0) {
+        const hint = document.createElement("span");
+        hint.className = "text-xs text-slate-400 font-semibold";
+        hint.textContent = "اختر الكلمات بالترتيب / Tap words in order...";
+        ans.appendChild(hint);
+      } else {
+        state.orderSelection.forEach((item, idx) => {
+          const c = document.createElement("button");
+          c.type = "button";
+          c.className = "px-3.5 py-2 rounded-xl bg-sky-600 text-white font-bold text-sm shadow cursor-pointer";
+          c.textContent = item.word;
+          c.onclick = () => { state.orderSelection.splice(idx, 1); renderOrderChips(); };
+          ans.appendChild(c);
+        });
+      }
+      const used = new Set(state.orderSelection.map((x) => x.id));
+      state.orderShuffled.forEach((word, id) => {
+        if (used.has(id)) return;
+        const c = document.createElement("button");
+        c.type = "button";
+        c.className = "btn-3d px-3.5 py-2 rounded-xl bg-white border-2 border-sky-300 text-slate-800 font-bold text-sm hover:bg-sky-100 cursor-pointer";
+        c.textContent = word;
+        c.onclick = () => { state.orderSelection.push({ id, word }); renderOrderChips(); };
+        pool.appendChild(c);
+      });
+    }
+
+    document.getElementById("q-order-reset").onclick = () => { state.orderSelection = []; renderOrderChips(); };
+    document.getElementById("q-order-check").onclick = () => {
+      const q = state.currentQuestion;
+      if (!q || state.orderSelection.length < q.words.length) {
+        showToast("أكمل جميع الكلمات أولاً / Select all words first!", "bg-amber-600");
+        return;
+      }
+      handleAnswer(state.orderSelection.map((x) => x.word).join(" ") === q.words.join(" "), null);
+    };
+
+    function handleAnswer(isCorrect, clickedBtn) {
+      const fb = document.getElementById("q-feedback");
+      document.querySelectorAll("#q-options button").forEach((b) => (b.disabled = true));
+      document.getElementById("q-order-check").disabled = true;
+      const expText = state.currentQuestion && state.currentQuestion.exp ? ` — ${state.currentQuestion.exp}` : "";
+
+      if (isCorrect) {
+        state.levelProgress[state.currentLevel]++;
+        const lvLen = LEVEL_QUESTIONS[state.currentLevel].length;
+        if (state.levelProgress[state.currentLevel] >= lvLen && state.currentLevel === state.unlockedLevel && state.unlockedLevel < 4) {
+          state.unlockedLevel++;
+          showToast(`🔓 تم فتح المستوى ${state.unlockedLevel}! / Level ${state.unlockedLevel} Unlocked!`, "bg-indigo-600");
+        }
+        persistSave();
+        if (clickedBtn) clickedBtn.className = "w-full p-3.5 rounded-2xl border-2 border-emerald-500 bg-emerald-100 font-black text-emerald-900 text-sm sm:text-base";
+        sfx.correct();
+
+        if (state.currentFish && state.currentFish.isGolden && state.goldenStreak < 4) {
+          state.goldenStreak++;
+          fb.className = "mt-4 p-3.5 rounded-2xl font-extrabold text-sm bg-amber-100 text-amber-900 border border-amber-300";
+          fb.textContent = `إجابة صحيحة (${state.goldenStreak}/5)! / Correct! السؤال التالي للسمكة الذهبية!${expText}`;
+          fb.classList.remove("hidden");
+          setTimeout(() => { document.getElementById("q-order-check").disabled = false; openQuestionModal(); }, 1050);
+          return;
+        }
+
+        fb.className = "mt-4 p-3.5 rounded-2xl font-extrabold text-sm bg-emerald-100 text-emerald-900 border border-emerald-300";
+        fb.textContent = `🎉 رائع / Great! +$${state.currentFish.value.toLocaleString()}${expText}`;
+        fb.classList.remove("hidden");
+        setTimeout(() => {
+          document.getElementById("question-modal").classList.add("hidden");
+          document.getElementById("q-order-check").disabled = false;
+          elStruggleBanner.classList.add("hidden");
+          finishCatch(true);
+        }, 1050);
+      } else {
+        if (clickedBtn) clickedBtn.className = "w-full p-3.5 rounded-2xl border-2 border-rose-500 bg-rose-100 font-black text-rose-900 text-sm sm:text-base";
+        sfx.wrong();
+        const correct = state.currentQuestion.type === "order_sentence"
+          ? state.currentQuestion.words.join(" ")
+          : state.currentQuestion.options[state.currentQuestion.answer];
+        fb.className = "mt-4 p-3.5 rounded-2xl font-extrabold text-sm bg-rose-100 text-rose-900 border border-rose-300";
+        fb.textContent = `خطأ / Wrong! ضاع الطُعم والسمكة — الإجابة: ${correct}${expText}`;
+        fb.classList.remove("hidden");
+        setTimeout(() => {
+          document.getElementById("question-modal").classList.add("hidden");
+          document.getElementById("q-order-check").disabled = false;
+          elStruggleBanner.classList.add("hidden");
+          finishCatch(false);
+        }, 1550);
+      }
+    }
+
+    function finishCatch(success) {
+      state.totalAnswered++;
+      if (success) {
+        state.money += state.currentFish.value;
+        state.catches++;
+        if (state.currentFish.isGolden) {
+          sfx.rare();
+          showToast(`👑 اصطدت السمكة الذهبية! +$${state.currentFish.value.toLocaleString()}`, "bg-amber-600");
+        }
+        if (webglOk) spawnParticles(new THREE.Vector3(0, 2.2, 2.5), 18, 0xfde047, 0.25, 0.3);
+      } else {
+        if (Math.random() < 0.35) state.seagullTimer = 2.2;
+        showToast("أفلتت السمكة وضاع الطُعم! / Lost bait & fish!", "bg-rose-600");
+      }
+
+      if (webglOk && scene && activeFishMesh) { scene.remove(activeFishMesh); activeFishMesh = null; }
+      state.currentFish = null; state.goldenStreak = 0; state.phase = "idle";
+      persistSave(); updateHUD();
+
+      // Hunger alert every 8 answered questions
+      if (state.totalAnswered > 0 && state.totalAnswered % 8 === 0) {
+        state.monkeyHungry = true;
+        showToast("🍔 الصياد جعان! I'm hungry! | القرد جعان أيضاً! 🍌", "bg-orange-600");
+      }
+      // X-O challenge every 10 answered questions
+      if (state.totalAnswered > 0 && state.totalAnswered % 10 === 0) {
+        setTimeout(() => openXOGame(), 600);
+      }
+    }
+
+    /* =========================================================================
+       9. SHOP & LEVELS MODALS
+       ========================================================================= */
+    function renderShop() {
+      document.getElementById("shop-money").textContent = `$${state.money.toLocaleString()}`;
+      const repairBtn = document.getElementById("shop-repair-btn");
+      if (state.broken) {
+        repairBtn.classList.remove("hidden");
+        document.getElementById("shop-repair-cost").textContent = `$${state.repairCost}`;
+      } else repairBtn.classList.add("hidden");
+
+      const list = document.getElementById("shop-list"); list.innerHTML = "";
+      RODS.forEach((rod) => {
+        const owned = state.ownedRods.includes(rod.id);
+        const equipped = state.rodId === rod.id;
+        const canAfford = state.money >= rod.price;
+        const card = document.createElement("div");
+        card.className = `rounded-2xl p-3.5 border-2 flex flex-col justify-between gap-2 ${
+          equipped ? "border-amber-400 bg-amber-50" : owned ? "border-emerald-300 bg-emerald-50/50" : "border-slate-200 bg-white"
+        }`;
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="font-black text-slate-900 text-xs sm:text-sm">${rod.id + 1}. ${rod.name}</span>
+              <span class="text-xs font-black px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">$${rod.fishValue}</span>
+            </div>
+            <p class="text-[11px] text-slate-600 font-semibold">${rod.desc}</p>
+          </div>
+        `;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        if (equipped) {
+          btn.className = "py-2 rounded-xl bg-amber-400 text-slate-950 font-black text-xs";
+          btn.textContent = "✓ مجهزة حالياً / Equipped"; btn.disabled = true;
+        } else if (owned) {
+          btn.className = "btn-3d py-2 rounded-xl bg-emerald-600 text-white font-bold text-xs cursor-pointer";
+          btn.textContent = "تجهيز / Equip";
+          btn.onclick = () => { state.rodId = rod.id; sfx.coin(); persistSave(); updateHUD(); renderShop(); };
+        } else {
+          btn.className = `btn-3d py-2 rounded-xl font-black text-xs cursor-pointer ${canAfford ? "bg-indigo-600 hover:bg-indigo-700 text-white" : "bg-slate-200 text-slate-500"}`;
+          btn.textContent = `شراء / Buy ($${rod.price.toLocaleString()})`; btn.disabled = !canAfford;
+          btn.onclick = () => {
+            if (state.money < rod.price) return;
+            state.money -= rod.price; state.ownedRods.push(rod.id); state.rodId = rod.id;
+            sfx.rare(); showToast(`🎣 اشتريت ${rod.name}`, "bg-indigo-600");
+            persistSave(); updateHUD(); renderShop();
+          };
+        }
+        card.appendChild(btn); list.appendChild(card);
+      });
+    }
+
+    function renderLevels() {
+      const box = document.getElementById("levels-list"); box.innerHTML = "";
+      STORY_DATA.forEach((lv) => {
+        const th = LEVEL_THEMES[lv.id];
+        const isLocked = lv.id > state.unlockedLevel;
+        const needsTax = !isLocked && !state.paidLevels.includes(lv.id) && th.tax > 0;
+        const active = state.currentLevel === lv.id;
+        const total = LEVEL_QUESTIONS[lv.id].length;
+        const done = Math.min(state.levelProgress[lv.id], total);
+        const pct = Math.round((done / total) * 100);
+
+        const card = document.createElement("div");
+        card.className = `rounded-2xl p-4 border-2 ${
+          isLocked ? "border-slate-300 bg-slate-100/90 opacity-85" : active ? "border-emerald-500 bg-emerald-50" : "border-slate-200 bg-white"
+        }`;
+        card.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+            <h3 class="font-black text-slate-900 text-sm sm:text-base">${isLocked ? "🔒 " : (needsTax ? "⛵ " : "✅ ")}${lv.titleAr} | ${lv.titleEn}</h3>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-black ${isLocked ? "bg-slate-200 text-slate-600" : "bg-sky-100 text-sky-800"}">${done}/${total} (${pct}%)</span>
+          </div>
+          <div class="text-[11px] font-bold text-indigo-700 mb-1.5">📍 ${th.placeAr} | ${th.placeEn}${th.tax > 0 ? ` — ضريبة الانتقال / Tax: $${th.tax}` : ""}</div>
+          <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden mb-2">
+            <div class="h-full bg-emerald-500" style="width:${pct}%;"></div>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-800 leading-relaxed mb-1 font-semibold">${lv.paragraph}</p>
+          <p class="text-[11px] text-slate-500 en-sub leading-snug mb-3">${lv.paragraphEn}</p>
+        `;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        if (isLocked) {
+          btn.className = "w-full py-2.5 rounded-xl bg-slate-300 text-slate-700 font-black text-xs sm:text-sm cursor-not-allowed";
+          btn.textContent = `🔒 مقفل — أكمل المستوى ${lv.id - 1} أولاً / Complete Level ${lv.id - 1} first`;
+          btn.disabled = true;
+        } else if (needsTax) {
+          const canPay = state.money >= th.tax;
+          btn.className = `btn-3d w-full py-2.5 rounded-xl font-black text-xs sm:text-sm cursor-pointer ${canPay ? "bg-amber-500 hover:bg-amber-600 text-slate-950" : "bg-slate-300 text-slate-600"}`;
+          btn.textContent = `دفع ضريبة الانتقال / Pay Travel Tax ($${th.tax}) ⛵`;
+          btn.disabled = !canPay;
+          btn.onclick = () => {
+            if (state.money < th.tax) return;
+            state.money -= th.tax; state.paidLevels.push(lv.id); state.currentLevel = lv.id;
+            sfx.rare(); persistSave(); document.getElementById("levels-modal").classList.add("hidden");
+            updateHUD(); showToast(`⛵ وصلت إلى ${th.placeAr}!`, "bg-indigo-600");
+          };
+        } else {
+          btn.className = `btn-3d w-full py-2.5 rounded-xl font-black text-xs sm:text-sm cursor-pointer ${active ? "bg-emerald-600 text-white" : "bg-sky-600 hover:bg-sky-700 text-white"}`;
+          btn.textContent = active ? "✓ المستوى النشط / Active Level" : `العب المستوى ${lv.id} / Play Level ${lv.id}`;
+          btn.onclick = () => {
+            state.currentLevel = lv.id; sfx.coin(); persistSave();
+            document.getElementById("levels-modal").classList.add("hidden");
+            updateHUD(); showToast(`تم اختيار المستوى ${lv.id}`, "bg-sky-600");
+          };
+        }
+        card.appendChild(btn); box.appendChild(card);
+      });
+    }
+
+    function repairBoat() {
+      state.money = Math.max(0, state.money - state.repairCost);
+      state.broken = false; sfx.coin(); persistSave();
+      document.getElementById("repair-modal").classList.add("hidden");
+      showToast("تم إصلاح القارب / Boat Repaired! 🔧", "bg-emerald-600");
+      updateHUD(); renderShop();
+    }
+
+    // UI Button Bindings
+    document.getElementById("start-game-btn").onclick = () => {
+      sfx.init(); sfx.coin();
+      document.getElementById("welcome-screen").classList.add("hidden");
+      updateHUD();
+    };
+    document.getElementById("cast-btn").onclick = startCast;
+    document.getElementById("feed-monkey-btn").onclick = feedMonkey;
+    document.getElementById("eat-food-btn").onclick = eatFood;
+    document.getElementById("close-chest-btn").onclick = () => { document.getElementById("chest-modal").classList.add("hidden"); };
+    document.getElementById("shop-btn").onclick = () => { sfx.init(); renderShop(); document.getElementById("shop-modal").classList.remove("hidden"); };
+    document.getElementById("close-shop-btn").onclick = () => { document.getElementById("shop-modal").classList.add("hidden"); };
+    document.getElementById("level-btn").onclick = () => { sfx.init(); renderLevels(); document.getElementById("levels-modal").classList.remove("hidden"); };
+    document.getElementById("story-btn").onclick = () => { sfx.init(); renderLevels(); document.getElementById("levels-modal").classList.remove("hidden"); };
+    document.getElementById("close-levels-btn").onclick = () => { document.getElementById("levels-modal").classList.add("hidden"); };
+    document.getElementById("buy-bait-1-btn").onclick = () => {
+      if (state.money < 10) { showToast("تحتاج $10 / Need $10!", "bg-rose-600"); return; }
+      state.money -= 10; state.bait += 1; sfx.coin(); persistSave(); updateHUD(); renderShop();
+    };
+    document.getElementById("buy-bait-10-btn").onclick = () => {
+      if (state.money < 80) { showToast("تحتاج $80 / Need $80!", "bg-rose-600"); return; }
+      state.money -= 80; state.bait += 10; sfx.coin(); persistSave(); updateHUD(); renderShop();
+    };
+    document.getElementById("shop-food-btn").onclick = eatFood;
+    document.getElementById("shop-banana-btn").onclick = feedMonkey;
+    document.getElementById("pay-repair-btn").onclick = repairBoat;
+    document.getElementById("shop-repair-btn").onclick = repairBoat;
+    document.getElementById("sound-toggle-btn").onclick = (e) => { e.currentTarget.textContent = sfx.toggle() ? "🔇" : "🔊"; };
+
+    /* =========================================================================
+       10. ANIMATION LOOP
+       ========================================================================= */
+    const startTime = Date.now();
+    function animate() {
+      requestAnimationFrame(animate);
+      if (!webglOk || !renderer) return;
+      const t = (Date.now() - startTime) * 0.001;
+
+      const pos = oceanGeo.attributes.position.array;
+      for (let i = 0; i < pos.length; i += 3) {
+        pos[i + 1] = Math.sin(oceanBase[i] * 0.25 + t * 1.8) * 0.22 + Math.cos(oceanBase[i + 2] * 0.22 + t * 1.4) * 0.18;
+      }
+      oceanGeo.attributes.position.needsUpdate = true;
+
+      const isStruggling = (state.phase === "biting" || state.phase === "question") && state.currentFish && (state.currentFish.isGolden || state.rodId >= 3);
+      const rockAmp = isStruggling ? 0.16 : 0.045;
+      const rockFreq = isStruggling ? 11 : 1.7;
+      boatGroup.position.y = Math.sin(t * 1.8) * 0.16;
+      boatGroup.rotation.z = Math.sin(t * rockFreq) * rockAmp;
+      boatGroup.rotation.x = Math.cos(t * rockFreq * 0.8) * rockAmp * 0.65;
+      flagMesh.rotation.y = Math.sin(t * 4.5) * 0.22;
+
+      const lean = isStruggling ? -0.38 + Math.sin(t * 14) * 0.12 : (state.phase === "biting" ? -0.18 : 0);
+      fisherGroup.rotation.x += (lean - fisherGroup.rotation.x) * 0.12;
+      const rodTarget = isStruggling ? 0.36 + Math.sin(t * 16) * 0.14 : (state.phase === "idle" ? 0 : 0.18);
+      rodPivot.rotation.x += (rodTarget - rodPivot.rotation.x) * 0.12;
+      if (isStruggling && Math.random() < 0.16) spawnParticles(new THREE.Vector3(0.25, 2.35, 0.1), 1, 0x38bdf8, 0.14, 0.16);
+
+      // Monkey animation (funny jump / spin / wave when eating banana)
+      if (monkeyGroup) {
+        const armL = monkeyGroup.getObjectByName("armL");
+        const armR = monkeyGroup.getObjectByName("armR");
+        if (state.monkeyDanceTimer > 0) {
+          state.monkeyDanceTimer -= 0.016;
+          bananaMesh.visible = true;
+          monkeyGroup.position.y = 0.85 + Math.abs(Math.sin(t * 12)) * 0.65;
+          monkeyGroup.rotation.y += 0.22;
+          if (armL) armL.rotation.z = 2.4 + Math.sin(t * 20) * 0.5;
+          if (armR) armR.rotation.z = -2.4 - Math.sin(t * 20) * 0.5;
+        } else {
+          bananaMesh.visible = false;
+          monkeyGroup.position.y = 0.85 + Math.sin(t * 3.0) * 0.04;
+          monkeyGroup.rotation.y = Math.sin(t * 1.4) * 0.25;
+          if (armL) armL.rotation.z = 0.5;
+          if (armR) armR.rotation.z = -0.5;
+        }
+
+        // Project 3D monkey head to screen coordinates for "جعان! Hungry! 🍌" bubble
+        if (state.monkeyHungry && elMonkeyBubble && camera) {
+          const wp = new THREE.Vector3();
+          monkeyGroup.getWorldPosition(wp);
+          wp.y += 1.25;
+          wp.project(camera);
+          const x = (wp.x * 0.5 + 0.5) * window.innerWidth;
+          const y = (-wp.y * 0.5 + 0.5) * window.innerHeight;
+          elMonkeyBubble.style.left = `${x}px`;
+          elMonkeyBubble.style.top = `${y}px`;
+          elMonkeyBubble.classList.remove("hidden");
+        }
+      }
+
+      bobber.position.y = (state.phase === "biting" || state.phase === "question") ? Math.sin(t * 14) * 0.28 - 0.12 : Math.sin(t * 2.2) * 0.12;
+      const rodTipWorld = new THREE.Vector3(0, 3.1, 3.8);
+      rodPivot.localToWorld(rodTipWorld);
+      const lp = lineGeo.attributes.position.array;
+      for (let i = 0; i < 16; i++) {
+        const u = i / 15;
+        lp[i * 3] = THREE.MathUtils.lerp(rodTipWorld.x, bobber.position.x, u);
+        lp[i * 3 + 1] = THREE.MathUtils.lerp(rodTipWorld.y, bobber.position.y, u) - Math.sin(u * Math.PI) * (isStruggling ? 0.15 : 0.9);
+        lp[i * 3 + 2] = THREE.MathUtils.lerp(rodTipWorld.z, bobber.position.z, u);
+      }
+      lineGeo.attributes.position.needsUpdate = true;
+
+      if (activeFishMesh) {
+        activeFishMesh.position.x = bobber.position.x + Math.sin(t * 8) * 0.4;
+        activeFishMesh.position.y = -0.15 + Math.abs(Math.sin(t * 6)) * 0.45;
+        activeFishMesh.position.z = bobber.position.z + Math.cos(t * 7) * 0.4;
+        activeFishMesh.rotation.y = Math.sin(t * 9) * 0.8;
+        const tail = activeFishMesh.getObjectByName("tail");
+        if (tail) tail.rotation.y = Math.sin(t * 18) * 0.55;
+      }
+
+      if (state.chestTimer > 0) {
+        state.chestTimer -= 0.016;
+        chestMesh.visible = true;
+        chestMesh.position.set(0, 1.4 + Math.sin(t * 6) * 0.15, 2.8);
+        chestMesh.rotation.y += 0.06;
+      } else chestMesh.visible = false;
+
+      if (state.sharkTimer > 0) {
+        state.sharkTimer -= 0.016;
+        sharkFin.visible = true;
+        const a = t * 4.5;
+        sharkFin.position.set(Math.cos(a) * 3.8, 0.15, Math.sin(a) * 3.8);
+        sharkFin.rotation.y = -a;
+      } else sharkFin.visible = false;
+
+      if (state.seagullTimer > 0) {
+        state.seagullTimer -= 0.016;
+        seagull.visible = true;
+        const p = 1 - (state.seagullTimer / 2.4);
+        seagull.position.set(-14 + p * 28, 3.8 - Math.sin(p * Math.PI) * 2.5, 2.5);
+        gullWingL.rotation.z = Math.sin(t * 18) * 0.45;
+        gullWingR.rotation.z = -Math.sin(t * 18) * 0.45;
+      } else seagull.visible = false;
+
+      ambientFish.forEach((f) => {
+        f.userData.angle += f.userData.speed * 0.016;
+        f.position.set(Math.cos(f.userData.angle) * f.userData.radius, -0.35 + Math.sin(t * 2 + f.userData.angle) * 0.08, Math.sin(f.userData.angle) * f.userData.radius);
+        f.rotation.y = -f.userData.angle;
+      });
+      clouds.forEach((c, i) => { c.position.x += 0.008 * (1 + i * 0.15); if (c.position.x > 46) c.position.x = -46; });
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.position.x += p.userData.vx; p.position.y += p.userData.vy; p.position.z += p.userData.vz;
+        p.userData.vy -= 0.012; p.userData.life -= 0.025;
+        p.material.opacity = Math.max(0, p.userData.life);
+        if (p.userData.life <= 0) { scene.remove(p); particles.splice(i, 1); }
+      }
+
+      const sx = state.screenShake > 0 ? (Math.random() - 0.5) * state.screenShake : 0;
+      const sy = state.screenShake > 0 ? (Math.random() - 0.5) * state.screenShake : 0;
+      if (state.screenShake > 0) state.screenShake = Math.max(0, state.screenShake - 0.012);
+
+      camera.position.set(
+        Math.sin(camYaw) * Math.cos(camPitch) * camDist + sx,
+        Math.sin(camPitch) * camDist + 1.8 + sy,
+        Math.cos(camYaw) * Math.cos(camPitch) * camDist
+      );
+      camera.lookAt(0, 1.0, 1.2);
+      renderer.render(scene, camera);
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      init3D();
+      updateHUD();
+      animate();
+    });
+  </script>
+</body>
+</html>
